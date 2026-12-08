@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="456" height="456" viewBox="0 0 456 456" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+  <g transform="translate(228,228)">
+
+    <!-- Крепления -->
+    <rect x="-52" y="-118" width="16" height="34" rx="8" fill="#FFFFFF"/>
+    <rect x="36" y="-118" width="16" height="34" rx="8" fill="#FFFFFF"/>
+
+    <!-- Рамка календаря -->
+    <rect x="-96" y="-100" width="192" height="200" rx="20"
+          stroke="#FFFFFF" stroke-width="12" fill="none"/>
+
+    <!-- Тарелка -->
+    <circle cx="-8" cy="14" r="66" stroke="#FFFFFF" stroke-width="10" fill="none"/>
+
+    <!-- Столбцы -->
+    <rect x="-46" y="-16" width="18" height="60" rx="6" fill="#FFFFFF"/>
+    <rect x="-18" y="2" width="18" height="42" rx="6" fill="#FFFFFF"/>
+    <rect x="10" y="18" width="18" height="26" rx="6" fill="#FFFFFF"/>
+
+    <!-- Вилка -->
+    <g transform="translate(48,-14)">
+      <rect x="-2" y="0" width="7" height="26" rx="3.5" fill="#FFFFFF"/>
+      <rect x="-12" y="0" width="6" height="26" rx="3" fill="#FFFFFF"/>
+      <rect x="8" y="0" width="6" height="26" rx="3" fill="#FFFFFF"/>
+      <path d="M -12 22 Q -12 34 -2 34 L 2 34 Q 14 34 14 22 Z" fill="#FFFFFF"/>
+      <rect x="-2" y="30" width="7" height="46" rx="3.5" fill="#FFFFFF"/>
+    </g>
+
+  </g>
+</svg>

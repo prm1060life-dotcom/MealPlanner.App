@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.FlyoutMenuPage"
+             Title="☰">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <Border Grid.Row="0" Padding="20,24,20,20" StrokeThickness="0"
+                BackgroundColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource SurfaceAltDark}}">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="🥗 MealPlanner" FontSize="20" FontAttributes="Bold"
+                       TextColor="White" HorizontalOptions="Start"/>
+                <Label x:Name="UserSummaryLabel" Text="Планировщик питания"
+                       FontSize="12" TextColor="#D8EEDF" HorizontalOptions="Start"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="ItemsPanel" Padding="10,12" Spacing="4"/>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="2" Padding="20,12" Spacing="2">
+            <Label Text="Взято из открытых источников" Style="{StaticResource CaptionLabel}"/>
+            <Label Text="сети интернет" Style="{StaticResource CaptionLabel}"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

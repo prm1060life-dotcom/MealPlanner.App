@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.PantryPage"
+             Title="Мои продукты">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Сводка -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,6" Padding="14">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="🏠 Кладовка" Style="{StaticResource TitleLabel}"/>
+                <Label x:Name="SummaryLabel" FontSize="14" FontAttributes="Bold"/>
+                <Label x:Name="WarningLabel" Style="{StaticResource CaptionLabel}"/>
+                <Label Text="Меню строится из этих продуктов. Чем больше отмечено — тем меньше докупать."
+                       Style="{StaticResource CaptionLabel}"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Список продуктов и остатки -->
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12,0,12,10" Spacing="4">
+
+                <VerticalStackLayout x:Name="ItemsPanel" Spacing="0"/>
+
+                <Label x:Name="LeftoversLabel"
+                       Text="🍲 Готовые остатки"
+                       FontSize="15"
+                       FontAttributes="Bold"
+                       Margin="0,14,0,4"
+                       IsVisible="False"/>
+                <VerticalStackLayout x:Name="LeftoversPanel" Spacing="0"/>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Кнопки -->
+        <VerticalStackLayout Grid.Row="2" Padding="12,8,12,12" Spacing="6"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+            <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"/>
+            <Button Text="＋ Добавить продукт" Clicked="OnAddClicked"
+                    Style="{StaticResource PrimaryButton}"/>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Grid.Column="0" Text="⛔ Убрать испорченное" Clicked="OnClearExpiredClicked"
+                        Style="{StaticResource SecondaryButton}" HeightRequest="40" FontSize="12"/>
+                <Button Grid.Column="1" Text="🗑 Очистить всё" Clicked="OnClearAllClicked"
+                        Style="{StaticResource SecondaryButton}" HeightRequest="40" FontSize="12"/>
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

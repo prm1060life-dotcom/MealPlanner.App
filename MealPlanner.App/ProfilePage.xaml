@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.ProfilePage"
+             Title="Мой профиль">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Норма калорий -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,6" Padding="14">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="👤 Мой профиль" Style="{StaticResource TitleLabel}"/>
+                <Label x:Name="NormLabel" FontSize="15" FontAttributes="Bold"/>
+                <Label x:Name="MacroLabel" Style="{StaticResource CaptionLabel}"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Вкладки -->
+        <ScrollView Grid.Row="1" Orientation="Horizontal" Padding="12,0,12,6">
+            <HorizontalStackLayout x:Name="TabsStrip" Spacing="6"/>
+        </ScrollView>
+
+        <!-- Содержимое вкладок -->
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout Padding="12,0,12,10" Spacing="10">
+
+                <!-- TAB 0: Данные -->
+                <VerticalStackLayout x:Name="Tab0" Spacing="10">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="📋 Основные данные" Style="{StaticResource TitleLabel}"/>
+
+                            <Label Text="Возраст" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Entry x:Name="AgeEntry" Keyboard="Numeric" Placeholder="например 30"/>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Вес, кг" Style="{StaticResource CaptionLabel}"/>
+                                    <Border Style="{StaticResource FieldFrame}">
+                                        <Entry x:Name="WeightEntry" Keyboard="Numeric" Placeholder="70"/>
+                                    </Border>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="Рост, см" Style="{StaticResource CaptionLabel}"/>
+                                    <Border Style="{StaticResource FieldFrame}">
+                                        <Entry x:Name="HeightEntry" Keyboard="Numeric" Placeholder="175"/>
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <Label Text="Пол" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="GenderPicker"/>
+                            </Border>
+
+                            <Label Text="Активность" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="ActivityPicker"/>
+                            </Border>
+
+                            <Label Text="Цель" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="GoalPicker"/>
+                            </Border>
+
+                            <Label Text="Приёмов пищи в день" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="MealsPicker"/>
+                            </Border>
+
+                            <Button Text="💾 Сохранить данные" Clicked="OnSaveDataClicked"
+                                    Style="{StaticResource PrimaryButton}"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- TAB 1: Аллергии и ограничения -->
+                <VerticalStackLayout x:Name="Tab1" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="⚠️ Аллергии" Style="{StaticResource TitleLabel}"/>
+                            <Label Text="Отметь всё, что нельзя. Учитываются аллергии всех членов семьи."
+                                   Style="{StaticResource CaptionLabel}"/>
+                            <VerticalStackLayout x:Name="AllergyPanel" Spacing="2"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="🐟 Рыба" Style="{StaticResource TitleLabel}"/>
+                            <Label Text="Отметь типы рыбы, которые не ешь" Style="{StaticResource CaptionLabel}"/>
+
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <CheckBox x:Name="NoWhiteFishCheck" Color="{StaticResource Danger}"
+                                          CheckedChanged="OnFishExclusionChanged"/>
+                                <Label Grid.Column="1" FontSize="14" VerticalOptions="Center"
+                                       Text="🐟 Не ем белую рыбу (треска, минтай, хек, судак...)"/>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <CheckBox x:Name="NoRedFishCheck" Color="{StaticResource Danger}"
+                                          CheckedChanged="OnFishExclusionChanged"/>
+                                <Label Grid.Column="1" FontSize="14" VerticalOptions="Center"
+                                       Text="🍣 Не ем красную рыбу (семга, форель, лосось...)"/>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="🍽 Тип питания" Style="{StaticResource TitleLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="DietPicker"/>
+                            </Border>
+                            <Label Text="Исключённые продукты (через запятую)" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Entry x:Name="ExcludedEntry" Placeholder="например: грибы, сельдерей"/>
+                            </Border>
+                            <Button Text="💾 Сохранить ограничения" Clicked="OnSaveLimitsClicked"
+                                    Style="{StaticResource PrimaryButton}"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- TAB 2: Семья -->
+                <VerticalStackLayout x:Name="Tab2" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="👨‍👩‍👧 Состав семьи" Style="{StaticResource TitleLabel}"/>
+                            <Label x:Name="FamilySummaryLabel" Style="{StaticResource CaptionLabel}"/>
+                            <Button Text="Открыть настройки семьи" Clicked="OnOpenFamilyClicked"
+                                    Style="{StaticResource SecondaryButton}"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- TAB 3: Вкусы -->
+                <VerticalStackLayout x:Name="Tab3" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="😋 Мои вкусы" Style="{StaticResource TitleLabel}"/>
+                            <Label x:Name="TasteSummaryLabel" Style="{StaticResource CaptionLabel}"/>
+                            <Button Text="Пройти опрос вкусов" Clicked="OnTasteSurveyClicked"
+                                    Style="{StaticResource PrimaryButton}"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Люблю" FontSize="15" FontAttributes="Bold"/>
+                            <VerticalStackLayout x:Name="LikedPanel" Spacing="4"/>
+                            <Label Text="Не ем" FontSize="15" FontAttributes="Bold" Margin="0,10,0,0"/>
+                            <VerticalStackLayout x:Name="DislikedPanel" Spacing="4"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- TAB 4: Бюджет -->
+                <VerticalStackLayout x:Name="Tab4" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="💰 Бюджет на продукты" Style="{StaticResource TitleLabel}"/>
+                            <Label Text="Сумма в BYN" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Entry x:Name="BudgetEntry" Keyboard="Numeric" Placeholder="например 150"/>
+                            </Border>
+                            <Label Text="Период" Style="{StaticResource CaptionLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="BudgetPeriodPicker"/>
+                            </Border>
+                            <Label x:Name="BudgetDailyLabel" Style="{StaticResource CaptionLabel}"/>
+                            <Button Text="💾 Сохранить бюджет" Clicked="OnSaveBudgetClicked"
+                                    Style="{StaticResource PrimaryButton}"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="🏠 Кладовка" Style="{StaticResource TitleLabel}"/>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <CheckBox x:Name="UsePantryCheck" Color="{StaticResource Primary}"
+                                          CheckedChanged="OnUsePantryChanged"/>
+                                <Label Grid.Column="1" FontSize="14" VerticalOptions="Center"
+                                       Text="Учитывать продукты дома при составлении меню"/>
+                            </Grid>
+                            <Label x:Name="PantryInfoLabel" Style="{StaticResource CaptionLabel}"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- TAB 5: Ещё -->
+                <VerticalStackLayout x:Name="Tab5" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="🎨 Оформление" Style="{StaticResource TitleLabel}"/>
+                            <Border Style="{StaticResource FieldFrame}">
+                                <Picker x:Name="ThemePicker" SelectedIndexChanged="OnThemeChanged"/>
+                            </Border>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="❤️ Поддержать проект" Style="{StaticResource TitleLabel}"/>
+                            <Label Style="{StaticResource CaptionLabel}"
+                                   Text="Приложение бесплатное и без рекламы. Если оно помогает — можно поддержать разработку."/>
+                            <Button Text="Реквизиты для перевода" Clicked="OnOpenSupportClicked"
+                                    Style="{StaticResource SecondaryButton}"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="🔐 Мои данные" Style="{StaticResource TitleLabel}"/>
+                            <Label Style="{StaticResource CaptionLabel}"
+                                   Text="Все данные хранятся только на этом устройстве в зашифрованном виде."/>
+                            <Button Text="📤 Экспорт данных" Clicked="OnExportClicked"
+                                    Style="{StaticResource SecondaryButton}"/>
+                            <Button Text="🗑 Удалить все данные" Clicked="OnDeleteAllClicked"
+                                    Style="{StaticResource SecondaryButton}"
+                                    TextColor="{StaticResource Danger}"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="ℹ️ О приложении" Style="{StaticResource TitleLabel}"/>
+                            <Label Style="{StaticResource CaptionLabel}" Text="MealPlanner · версия 1.0.0"/>
+                            <Label Style="{StaticResource CaptionLabel}"
+                                   Text="Расчёты справочные и не являются медицинской рекомендацией."/>
+                            <Label Style="{StaticResource CaptionLabel}"
+                                   Text="Рецепты и цены взяты из открытых источников сети интернет."/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Label Grid.Row="3" x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"
+               Margin="16,4,16,10"/>
+    </Grid>
+</ContentPage>

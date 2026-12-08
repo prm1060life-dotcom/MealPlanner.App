@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    x:Class="MealPlanner.App.Resources.Styles.Colors">
+
+    <Color x:Key="BgLight">#F6F8F4</Color>
+    <Color x:Key="SurfaceLight">#FFFFFF</Color>
+    <Color x:Key="SurfaceAltLight">#EEF2E9</Color>
+    <Color x:Key="FieldBgLight">#F2F5F0</Color>
+    <Color x:Key="BorderLight">#DDE5DA</Color>
+    <Color x:Key="PrimaryLight">#2E7D4F</Color>
+    <Color x:Key="TextLight">#12211A</Color>
+    <Color x:Key="TextMutedLight">#4F6157</Color>
+    <Color x:Key="DangerLight">#C62828</Color>
+    <Color x:Key="WarningLight">#A66200</Color>
+    <Color x:Key="HeartEmptyLight">#4F6157</Color>
+    <Color x:Key="HeartFilledLight">#D32F2F</Color>
+
+    <Color x:Key="KcalTextLight">#A85400</Color>
+    <Color x:Key="KcalBgLight">#FFF3E5</Color>
+    <Color x:Key="ProteinTextLight">#1F6B42</Color>
+    <Color x:Key="ProteinBgLight">#E8F7EE</Color>
+    <Color x:Key="FatTextLight">#8A6100</Color>
+    <Color x:Key="FatBgLight">#FFF7DC</Color>
+    <Color x:Key="CarbTextLight">#1D4ED8</Color>
+    <Color x:Key="CarbBgLight">#E8F1FF</Color>
+
+    <Color x:Key="BgDark">#121714</Color>
+    <Color x:Key="SurfaceDark">#1B231E</Color>
+    <Color x:Key="SurfaceAltDark">#243029</Color>
+    <Color x:Key="FieldBgDark">#2A3630</Color>
+    <Color x:Key="BorderDark">#2E3A33</Color>
+    <Color x:Key="PrimaryDark">#5FD08A</Color>
+    <Color x:Key="TextDark">#EAF5EE</Color>
+    <Color x:Key="TextMutedDark">#A8BCAF</Color>
+    <Color x:Key="DangerDark">#FF8A80</Color>
+    <Color x:Key="WarningDark">#FFC46B</Color>
+    <Color x:Key="HeartEmptyDark">#A8BCAF</Color>
+    <Color x:Key="HeartFilledDark">#FF6B6B</Color>
+
+    <Color x:Key="KcalTextDark">#FFB86B</Color>
+    <Color x:Key="KcalBgDark">#3A2A15</Color>
+    <Color x:Key="ProteinTextDark">#6BE3A2</Color>
+    <Color x:Key="ProteinBgDark">#14301F</Color>
+    <Color x:Key="FatTextDark">#FFD66B</Color>
+    <Color x:Key="FatBgDark">#332A10</Color>
+    <Color x:Key="CarbTextDark">#8FC5FF</Color>
+    <Color x:Key="CarbBgDark">#152438</Color>
+
+</ResourceDictionary>

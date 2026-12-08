@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.TemplatesPage"
+             Title="Шаблоны недели">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,6">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="💾 Сохранённые недели" Style="{StaticResource TitleLabel}"/>
+                <Label Text="Сохрани удачную неделю и применяй её к любому периоду одним нажатием."
+                       Style="{StaticResource CaptionLabel}"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="TemplatesPanel" Padding="12,0" Spacing="8"/>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="2" Padding="12,8" Spacing="6"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+            <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"/>
+            <Button Text="💾 Сохранить текущую неделю" Clicked="OnSaveCurrentClicked"
+                    Style="{StaticResource PrimaryButton}"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

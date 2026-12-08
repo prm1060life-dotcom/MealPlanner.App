@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="MealPlanner.App/MealPlanner.App.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+  <Project Path="MealPlanner.Core/MealPlanner.Core.csproj" />
+  <Project Path="MealPlanner.Data/MealPlanner.Data.csproj" />
+  <Project Path="MealPlanner.Services/MealPlanner.Services.csproj" />
+</Solution>

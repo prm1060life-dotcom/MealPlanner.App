@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.ShoppingListPage"
+             Title="Список покупок">
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,4">
+            <VerticalStackLayout Spacing="3">
+                <Label x:Name="TotalLabel" Style="{StaticResource HeadlineLabel}"/>
+                <Label x:Name="SubLabel" Style="{StaticResource CaptionLabel}"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <Label Grid.Row="1" x:Name="StatusLabel" Margin="16,0,16,4"
+               Style="{StaticResource CaptionLabel}" HorizontalOptions="Start"/>
+
+        <!-- СВАЙП = обновить цены -->
+        <RefreshView Grid.Row="2" x:Name="Refresher"
+                     RefreshColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}">
+            <CollectionView x:Name="ItemsList" IsGrouped="True" Margin="12,0,12,12">
+                <CollectionView.GroupHeaderTemplate>
+                    <DataTemplate>
+                        <Label Text="{Binding Header}" FontSize="14" FontAttributes="Bold"
+                               Margin="4,12,4,6" HorizontalOptions="Start"
+                               TextColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}"/>
+                    </DataTemplate>
+                </CollectionView.GroupHeaderTemplate>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,6"
+                                StrokeShape="RoundRectangle 14">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalOptions="Center"/>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center"
+                                                     HorizontalOptions="Start">
+                                    <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold"
+                                           HorizontalOptions="Start"/>
+                                    <Label Text="{Binding ProductHint}" Style="{StaticResource CaptionLabel}"
+                                           HorizontalOptions="Start"/>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="2" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding CostText}" FontSize="15" FontAttributes="Bold"
+                                           HorizontalTextAlignment="End"
+                                           TextColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}"/>
+                                    <Label Text="{Binding AmountText}" Style="{StaticResource CaptionLabel}"
+                                           HorizontalTextAlignment="End"/>
+                                    <Label Text="{Binding PacksText}" Style="{StaticResource CaptionLabel}"
+                                           HorizontalTextAlignment="End"/>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

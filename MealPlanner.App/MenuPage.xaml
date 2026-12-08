@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.MenuPage"
+             Title="Меню">
+
+    
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+
+        <!-- Шапка: кольцо + период -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,8,12,2" Padding="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <ContentView x:Name="RingHost" Grid.Column="0" WidthRequest="76" HeightRequest="76"/>
+                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"
+                                     HorizontalOptions="Start">
+                    <Label x:Name="DayTitleLabel" FontSize="15" FontAttributes="Bold"
+                           HorizontalOptions="Start"/>
+                    <HorizontalStackLayout x:Name="MacroChips" Spacing="4" HorizontalOptions="Start"/>
+                    <Label x:Name="DayCostLabel" FontSize="14" FontAttributes="Bold"
+                           HorizontalOptions="Start"/>
+                    <Button Text="🔄 Пересобрать день" Clicked="OnRebuildDayClicked"
+                             Style="{StaticResource SecondaryButton}" HeightRequest="40" FontSize="13"/>
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+
+        <!-- Статус + сводка -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="16,0,12,2">
+            <Label Grid.Column="0" x:Name="PriceStatusLabel"
+                   Style="{StaticResource CaptionLabel}" HorizontalOptions="Start"/>
+            <Label Grid.Column="1" x:Name="RangeCostLabel"
+                   Style="{StaticResource CaptionLabel}" HorizontalOptions="End"/>
+        </Grid>
+
+        <!-- Полоса дней -->
+        <ScrollView Grid.Row="2" Orientation="Horizontal" Padding="12,2">
+            <HorizontalStackLayout x:Name="DaysStrip" Spacing="5"/>
+        </ScrollView>
+
+        <!-- ИНДИКАТОР ЗАГРУЗКИ -->
+        <HorizontalStackLayout Grid.Row="3" x:Name="LoadingPanel" Spacing="8"
+                               Margin="16,2,16,4" IsVisible="False" HorizontalOptions="Start">
+            <ActivityIndicator x:Name="LoadingSpinner" IsRunning="False"
+                               WidthRequest="18" HeightRequest="18"
+                               Color="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}"/>
+            <Label x:Name="LoadingLabel" Text="Составляю меню..." FontSize="12"
+                   VerticalOptions="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}"/>
+        </HorizontalStackLayout>
+
+        <!-- Приёмы -->
+        <RefreshView Grid.Row="4" x:Name="Refresher"
+                     RefreshColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}">
+            <ScrollView>
+                <VerticalStackLayout Padding="12,2,12,8" Spacing="0">
+                    <Label Text="Потяни вниз, чтобы обновить цены" Style="{StaticResource CaptionLabel}"
+                           HorizontalOptions="Start" Margin="0,0,0,6"/>
+                    <VerticalStackLayout x:Name="MealsPanel" Spacing="0" HorizontalOptions="Fill"/>
+                    <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"
+                           HorizontalOptions="Start" Margin="0,6"/>
+                    <Label Text="Рецепты и цены взяты из открытых источников сети интернет."
+                           Style="{StaticResource CaptionLabel}" HorizontalOptions="Start" Margin="0,10"/>
+                </VerticalStackLayout>
+            </ScrollView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

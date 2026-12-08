@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.SupportPage"
+             Title="Поддержать разработку">
+    <ScrollView>
+        <VerticalStackLayout Padding="12,12,12,20" Spacing="10">
+
+            <!-- Обращение -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="❤️ Поддержать разработку" Style="{StaticResource HeadlineLabel}"/>
+                    <Label Style="{StaticResource CaptionLabel}"
+                           Text="MealPlanner бесплатный и без рекламы. Приложение считает меню на всю семью, подбирает блюда под ваши вкусы и показывает реальные цены продуктов."/>
+                    <Label Style="{StaticResource CaptionLabel}"
+                           Text="Если оно экономит вам время и деньги — можно поддержать разработку любой суммой. Это поможет добавлять новые функции и обновлять базу рецептов и цен."/>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Что даёт поддержка -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="🚀 На что пойдут средства" FontSize="15" FontAttributes="Bold"/>
+                    <Label Style="{StaticResource CaptionLabel}" Text="• Расширение базы рецептов"/>
+                    <Label Style="{StaticResource CaptionLabel}" Text="• Обновление цен продуктов"/>
+                    <Label Style="{StaticResource CaptionLabel}" Text="• Новые функции планирования"/>
+                    <Label Style="{StaticResource CaptionLabel}" Text="• Поддержка и исправления"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Реквизиты -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="💳 Реквизиты для перевода" FontSize="15" FontAttributes="Bold"/>
+                    <Label Text="Нажми на строку, чтобы скопировать" Style="{StaticResource CaptionLabel}"/>
+                    <VerticalStackLayout x:Name="DetailsPanel" Spacing="6" Margin="0,8,0,0"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Инструкция ЕРИП -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="🏦 Как перевести через ЕРИП" FontSize="15" FontAttributes="Bold"/>
+                    <Label Style="{StaticResource CaptionLabel}"
+                           Text="1. Откройте приложение вашего банка&#10;2. Выберите платежи ЕРИП&#10;3. Найдите раздел «Банковские, финансовые услуги»&#10;4. Выберите «Приорбанк» → пополнение карты&#10;5. Введите номер 7000095056522&#10;6. Укажите сумму и подтвердите"/>
+                    <Button Text="Скопировать номер ЕРИП" Clicked="OnCopyEripClicked"
+                            Style="{StaticResource SecondaryButton}" HeightRequest="40" FontSize="13"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Копировать всё -->
+            <Button Text="📋 Скопировать все реквизиты" Clicked="OnCopyAllClicked"
+                    Style="{StaticResource PrimaryButton}"/>
+
+            <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}" HorizontalOptions="Center"/>
+
+            <!-- Благодарность -->
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="🙏 Спасибо" FontSize="15" FontAttributes="Bold"/>
+                    <Label Style="{StaticResource CaptionLabel}"
+                           Text="Даже если не поддерживаете финансово — спасибо, что пользуетесь. Отзывы и предложения тоже помогают делать приложение лучше."/>
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Style="{StaticResource CaptionLabel}" HorizontalOptions="Center"
+                   Text="Перевод добровольный. Никаких обязательств и подписок."/>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

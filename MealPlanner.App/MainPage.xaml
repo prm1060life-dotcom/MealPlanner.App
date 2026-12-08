@@ -1,0 +1,73 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.MainPage"
+             Title="Меню на сегодня">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="👤" Clicked="OnProfileClicked"/>
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+
+        <!-- Шапка с кольцом -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,4" Padding="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <ContentView x:Name="RingHost" Grid.Column="0" WidthRequest="76" HeightRequest="76"/>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center"
+                                     HorizontalOptions="Start">
+                    <Label x:Name="DateLabel" Text="Сегодня" FontSize="15" FontAttributes="Bold"
+                           HorizontalOptions="Start"/>
+                    <HorizontalStackLayout x:Name="MacroChips" Spacing="4" HorizontalOptions="Start"/>
+                    <Label x:Name="CostLabel" FontSize="14" FontAttributes="Bold" HorizontalOptions="Start"/>
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+
+        <!-- Статус цен -->
+        <Label Grid.Row="1" x:Name="PriceStatusLabel" Margin="16,0,16,4"
+               Style="{StaticResource CaptionLabel}" HorizontalOptions="Start"/>
+
+        <!-- Съедено сегодня -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="12,0,12,6" Padding="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <VerticalStackLayout Grid.Column="0" Spacing="2" HorizontalOptions="Start">
+                    <Label Text="🍳 Съедено сегодня" FontSize="13" FontAttributes="Bold"
+                           HorizontalOptions="Start"/>
+                    <Label x:Name="EatenLabel" Style="{StaticResource CaptionLabel}"
+                           HorizontalOptions="Start"/>
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="История" Clicked="OnHistoryClicked"
+                        Style="{StaticResource SecondaryButton}" HeightRequest="36" FontSize="12"
+                        VerticalOptions="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- ИНДИКАТОР ЗАГРУЗКИ -->
+        <HorizontalStackLayout Grid.Row="3" x:Name="LoadingPanel" Spacing="8"
+                               Margin="16,0,16,6" IsVisible="False" HorizontalOptions="Start">
+            <ActivityIndicator x:Name="LoadingSpinner" IsRunning="False"
+                               WidthRequest="18" HeightRequest="18"
+                               Color="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}"/>
+            <Label x:Name="LoadingLabel" Text="Составляю меню..." FontSize="12"
+                   VerticalOptions="Center"
+                   TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}"/>
+        </HorizontalStackLayout>
+
+        <!-- Приёмы пищи -->
+        <RefreshView Grid.Row="4" x:Name="Refresher"
+                     RefreshColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}">
+            <ScrollView>
+                <VerticalStackLayout Padding="12,0,12,12" Spacing="0">
+                    <Label Text="Потяни вниз, чтобы обновить цены" Style="{StaticResource CaptionLabel}"
+                           HorizontalOptions="Start" Margin="0,0,0,6"/>
+                    <VerticalStackLayout x:Name="MealsPanel" Spacing="0" HorizontalOptions="Fill"/>
+                    <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"
+                           HorizontalOptions="Start" Margin="0,6"/>
+                    <Label Text="Расчёты справочные и не являются медицинской рекомендацией. Рецепты и цены взяты из открытых источников сети интернет."
+                           Style="{StaticResource CaptionLabel}" HorizontalOptions="Start" Margin="0,10"/>
+                </VerticalStackLayout>
+            </ScrollView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

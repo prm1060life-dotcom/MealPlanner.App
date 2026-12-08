@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.FamilyPage"
+             Title="Моя семья">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,6">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="👨‍👩‍👧 Состав семьи" Style="{StaticResource TitleLabel}"/>
+                <Label x:Name="SummaryLabel" Style="{StaticResource CaptionLabel}"/>
+                <Label Text="Меню одно на всех. Аллергии любого члена исключаются из общего меню."
+                       Style="{StaticResource CaptionLabel}"/>
+            </VerticalStackLayout>
+        </Border>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="MembersPanel" Padding="12,0" Spacing="8"/>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="2" Padding="12,8" Spacing="6"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+            <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"/>
+            <Button Text="＋ Добавить человека" Clicked="OnAddMemberClicked"
+                    Style="{StaticResource PrimaryButton}"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

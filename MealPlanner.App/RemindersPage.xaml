@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.RemindersPage"
+             Title="Напоминания">
+    <ScrollView>
+        <VerticalStackLayout Padding="12,10,12,12" Spacing="10">
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="🔔 Обновлять продукты" Style="{StaticResource TitleLabel}"/>
+                    <Label Text="Каждый день в выбранное время придёт напоминание отметить, что есть дома. Меню подстроится под ваши продукты."
+                           Style="{StaticResource CaptionLabel}"/>
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <CheckBox Grid.Column="0" x:Name="ReminderCheck"
+                                  CheckedChanged="OnReminderToggled" VerticalOptions="Center"/>
+                        <Label Grid.Column="1" Text="Включить напоминание"
+                               VerticalOptions="Center" FontSize="15" HorizontalOptions="Start"/>
+                    </Grid>
+
+                    <Label Text="Время" Style="{StaticResource CaptionLabel}"/>
+                    <Border Style="{StaticResource FieldFrame}">
+                        <TimePicker x:Name="ReminderTime" Format="HH:mm"
+                                    TimeSelected="OnReminderTimeSelected"/>
+                    </Border>
+
+                    <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"/>
+
+                    <Button Text="Проверить уведомление" Clicked="OnTestClicked"
+                            Style="{StaticResource SecondaryButton}"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="ℹ️ Как это работает" FontSize="15" FontAttributes="Bold"/>
+                    <Label Style="{StaticResource CaptionLabel}"
+                           Text="• Уведомление приходит даже если приложение закрыто&#10;• Тап по уведомлению открывает кладовку&#10;• После перезагрузки телефона напоминание восстановится&#10;• Нужно разрешение на уведомления (Android 13+)"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="🏠 Открыть кладовку" Clicked="OnOpenPantryClicked"
+                    Style="{StaticResource PrimaryButton}"/>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

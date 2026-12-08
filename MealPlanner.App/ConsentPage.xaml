@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MealPlanner.App.ConsentPage"
+             Title="Согласие">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView Grid.Row="0">
+            <VerticalStackLayout Padding="20,24" Spacing="14">
+                <Label Text="🥗 MealPlanner" Style="{StaticResource HeadlineLabel}"/>
+                <Label Text="Планировщик питания и покупок" Style="{StaticResource CaptionLabel}"/>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="🔐 Обработка персональных данных" Style="{StaticResource TitleLabel}"/>
+                        <Label Style="{StaticResource CaptionLabel}"
+                               Text="Приложение обрабатывает следующие данные: возраст, вес, рост, пол, уровень активности, цели питания, аллергии, пищевые предпочтения, состав семьи, бюджет и список продуктов дома."/>
+                        <Label Style="{StaticResource CaptionLabel}"
+                               Text="Все данные хранятся ИСКЛЮЧИТЕЛЬНО на этом устройстве в зашифрованном виде (AES-256 + Android Keystore). Данные не передаются на серверы и не доступны третьим лицам."/>
+                        <Label Style="{StaticResource CaptionLabel}"
+                               Text="Обработка осуществляется в соответствии с Законом Республики Беларусь № 99-З «О защите персональных данных». Вы можете в любой момент экспортировать или удалить свои данные в разделе «Мой профиль»."/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="ℹ️ О расчётах" Style="{StaticResource TitleLabel}"/>
+                        <Label Style="{StaticResource CaptionLabel}"
+                               Text="Расчёты калорийности и норм нутриентов носят справочный характер и не являются медицинской рекомендацией. При наличии заболеваний проконсультируйтесь с врачом."/>
+                        <Label Style="{StaticResource CaptionLabel}"
+                               Text="Рецепты и цены взяты из открытых источников сети интернет."/>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="1" Padding="20,12" Spacing="8"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+            <Button Text="Принимаю и продолжить" Clicked="OnAcceptClicked"
+                    Style="{StaticResource PrimaryButton}"/>
+            <Button Text="Не принимаю" Clicked="OnDeclineClicked"
+                    Style="{StaticResource SecondaryButton}"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>
