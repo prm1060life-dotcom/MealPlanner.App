@@ -16,6 +16,8 @@ namespace MealPlanner.App
         public App(ProfileStorage storage)
         {
             InitializeComponent();
+            Diag.Reset();
+            Diag.Log("App ctor");
             _storage = storage;
             ThemeHelper.SetTheme(ThemeHelper.GetSavedTheme());
 
@@ -59,13 +61,20 @@ namespace MealPlanner.App
         {
             try
             {
-                bool consent = Preferences.Default.Get("consent_given", false);
-                if (!consent) return;
+                if (!Preferences.Default.Get("consent_given", false)) return;
+                if (!Preferences.Default.Get("onboarding_done", false)) return;
+
                 var profile = await _storage.LoadProfileAsync();
-                if (profile == null || profile.Age <= 0)
+                if (profile != null && profile.Age > 0) return;
+
+                var nav = MainPage as NavigationPage;
+                if (nav != null && (nav.CurrentPage is ConsentPage || nav.CurrentPage is OnboardingPage))
+                    return;
+
+                if (MainPage is RootPage)
                     MainPage = new NavigationPage(new OnboardingPage(_storage));
             }
-            catch { }
+            catch (Exception ex) { Diag.Log("VerifyProfile: " + ex.Message); }
         }
 
         public static async Task EnsureRecipesAsync()

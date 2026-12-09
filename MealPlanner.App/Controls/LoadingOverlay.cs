@@ -1,7 +1,9 @@
-﻿using System;
+﻿using MealPlanner.App.Services;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
-using MealPlanner.App.Services;
+using Microsoft.Maui.Graphics;
+using System;
+using static AndroidX.ConstraintLayout.Core.Dsl.OnSwipe;
 
 namespace MealPlanner.App.Controls
 {
@@ -10,20 +12,23 @@ namespace MealPlanner.App.Controls
         private readonly ActivityIndicator _spinner;
         private readonly Label _label;
         private readonly Border _card;
+        private int _token;
 
         public LoadingOverlay()
         {
-            BackgroundColor = Color.FromArgb("#CC000000");
+            BackgroundColor = Color.FromArgb("#88000000");
             IsVisible = false;
-            CascadeInputTransparent = false;
-            InputTransparent = false;
+
+            // ГЛАВНОЕ: НЕ перехватываем нажатия
+            CascadeInputTransparent = true;
+            InputTransparent = true;
 
             _spinner = new ActivityIndicator
             {
                 IsRunning = false,
                 Color = ThemeHelper.Primary,
-                WidthRequest = 44,
-                HeightRequest = 44,
+                WidthRequest = 40,
+                HeightRequest = 40,
                 HorizontalOptions = LayoutOptions.Center
             };
 
@@ -31,14 +36,13 @@ namespace MealPlanner.App.Controls
             {
                 Text = "Загрузка...",
                 FontSize = 14,
-                TextColor = Colors.White,
                 HorizontalOptions = LayoutOptions.Center,
                 HorizontalTextAlignment = TextAlignment.Center
             };
 
             var stack = new VerticalStackLayout
             {
-                Spacing = 12,
+                Spacing = 10,
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
                 Children = { _spinner, _label }
@@ -48,11 +52,12 @@ namespace MealPlanner.App.Controls
             {
                 BackgroundColor = ThemeHelper.Surface,
                 StrokeThickness = 0,
-                Padding = new Thickness(28, 24),
+                Padding = new Thickness(24, 20),
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
                 StrokeShape = new RoundRectangle { CornerRadius = 16 },
-                Content = stack
+                Content = stack,
+                InputTransparent = true
             };
 
             Children.Add(_card);
@@ -65,46 +70,35 @@ namespace MealPlanner.App.Controls
             _card.BackgroundColor = ThemeHelper.Surface;
             _spinner.IsRunning = true;
             IsVisible = true;
+
+            Diag.Log("overlay.Show: " + message);
+
+            // АВТОСКРЫТИЕ через 12 секунд
+            int my = ++_token;
+            Dispatcher.StartTimer(TimeSpan.FromSeconds(12), () =>
+            {
+                if (IsVisible && _token == my)
+                {
+                    Diag.Log("overlay AUTO-HIDE (timeout)");
+                    Hide();
+                }
+                return false;
+            });
         }
 
         public void Update(string message)
         {
             if (!IsVisible) return;
             _label.Text = message;
+            Diag.Log("overlay.Update: " + message);
         }
 
         public void Hide()
         {
+            _token++;
             _spinner.IsRunning = false;
             IsVisible = false;
-        }
-
-        // Обёртка для автоматического скрытия
-        public async System.Threading.Tasks.Task RunAsync(string message, Func<System.Threading.Tasks.Task> work)
-        {
-            Show(message);
-            try
-            {
-                await work();
-            }
-            finally
-            {
-                Hide();
-            }
-        }
-
-        public async System.Threading.Tasks.Task<T> RunAsync<T>(string message,
-            Func<System.Threading.Tasks.Task<T>> work)
-        {
-            Show(message);
-            try
-            {
-                return await work();
-            }
-            finally
-            {
-                Hide();
-            }
+            Diag.Log("overlay.Hide");
         }
     }
 }

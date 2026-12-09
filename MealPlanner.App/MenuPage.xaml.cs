@@ -20,6 +20,7 @@ namespace MealPlanner.App
         private ProductCache _cache;
         private PriceService _prices;
         private CalorieRing _ring;
+        private bool _initialized;
         private bool _refreshing;
         private readonly LoadingOverlay _loading = new LoadingOverlay();
 
@@ -36,7 +37,12 @@ namespace MealPlanner.App
             _planner = new MenuPlanner();
             _ring = new CalorieRing(76);
             RingHost.Content = _ring;
-            Loaded += async (s, e) => await InitAsync();
+            Loaded += async (s, e) =>
+            {
+                if (_initialized) return;
+                _initialized = true;
+                await InitAsync();
+            };
 
             Application.Current.RequestedThemeChanged += (s, e) =>
             {
@@ -93,44 +99,51 @@ namespace MealPlanner.App
         {
             try
             {
-                
-                _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
-                _prices = new PriceService(_cache);
-
+                Diag.Log("Init: start");
                 _loading.Show("Загружаю профиль...");
 
+                _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
+                _prices = new PriceService(_cache);
+                Diag.Log("Init: cache ok");
+
                 _profile = await _storage.LoadProfileAsync();
+                Diag.Log("Init: profile " + (_profile == null ? "NULL" : "age=" + _profile.Age));
+
                 if (_profile == null || _profile.Age <= 0)
                 {
                     _loading.Hide();
                     StatusLabel.Text = AppTexts.ErrProfile;
+                    Diag.Log("Init: NO PROFILE - exit");
                     return;
                 }
                 _profile.EnsureFamily();
 
-                var recipes = RecipeRepository.GetAll();
+                var recipes = await Task.Run(() => RecipeRepository.GetAll());
+                Diag.Log("Init: recipes=" + recipes.Count);
 
                 var pending = PendingPlan.Take();
                 if (pending != null && pending.Count > 0)
                 {
                     _plan = pending;
                     StatusLabel.Text = "✅ Применён сохранённый план";
+                    Diag.Log("Init: pending plan");
                 }
                 else
                 {
                     int days = GetSelectedDays();
-
-                    // === КЭШ: пробуем загрузить сохранённое меню ===
                     var cached = TryLoadCachedPlan(days, recipes);
                     if (cached != null)
                     {
                         _plan = cached;
                         StatusLabel.Text = "Меню загружено · " + recipes.Count + " рецептов";
+                        Diag.Log("Init: cached plan");
                     }
                     else
                     {
                         _loading.Update("Составляю меню...");
-                        _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, DateTime.Today, days, recipes));
+                        var prof = _profile;
+                        _plan = await Task.Run(() => _planner.BuildPlanFrom(prof, DateTime.Today, days, recipes));
+                        Diag.Log("Init: plan built, meals=" + (_plan.Count > 0 ? _plan[0].Meals.Count : 0));
 
                         if (_profile.PlannedWeeks != null)
                             foreach (var pw in _profile.PlannedWeeks)
@@ -144,15 +157,20 @@ namespace MealPlanner.App
                 _loading.Hide();
                 _currentDay = 0;
                 RenderDaysStrip();
+                Diag.Log("Init: days rendered");
                 RenderDay();
+                Diag.Log("Init: day rendered");
                 PriceStatusLabel.Text = _prices.StatusText;
 
-                await AutoRefreshPricesAsync();
+                // НЕ ждём сеть — цены подтянутся в фоне
+                _ = AutoRefreshPricesAsync();
+                Diag.Log("Init: DONE");
             }
             catch (Exception ex)
             {
                 _loading.Hide();
                 StatusLabel.Text = AppTexts.HumanError(ex);
+                Diag.Log("Init ERROR: " + ex);
             }
         }
 
