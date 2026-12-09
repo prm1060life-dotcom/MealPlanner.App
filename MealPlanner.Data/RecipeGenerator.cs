@@ -119,9 +119,10 @@ namespace MealPlanner.Data
             BuildSalads(L);
             BuildBakery(L);
             BuildDrinks(L);
-            BuildSandwiches(L);
-            BuildSauces(L);
-            BuildPreserves(L);
+            // НЕ ДЛЯ ПЛАНИРОВАНИЯ — только справочник:
+            // BuildSandwiches(L);
+            // BuildSauces(L);
+            // BuildPreserves(L);
             return L;
         }
 

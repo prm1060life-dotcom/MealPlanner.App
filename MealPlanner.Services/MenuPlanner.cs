@@ -26,6 +26,16 @@ namespace MealPlanner.Services
         {
             if (recipe == null || recipe.Calories <= 0) return false;
 
+            // Соусы, заготовки, варенье — не блюда для меню
+            string t = recipe.Title.ToLower();
+            if (t.StartsWith("соус ") || t.StartsWith("варенье") ||
+                t.StartsWith("джем") || t.StartsWith("повидло") ||
+                t.StartsWith("конфитюр") || t.StartsWith("заморозка") ||
+                t.Contains("на зиму") || t.Contains("сушёные") ||
+                t.Contains("маринованн") || t.Contains("квашеная") ||
+                t.Contains("солёные в банке"))
+                return false;
+
             if (!FishHelper.RecipeAllowed(recipe, profile.ExcludeWhiteFish, profile.ExcludeRedFish))
                 return false;
 
