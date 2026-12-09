@@ -3,64 +3,76 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MealPlanner.App.WeekPlanningPage"
              Title="Планирование недели">
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
 
-        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,6" Padding="12">
-            <VerticalStackLayout Spacing="6">
-                <Label Text="📅 Планирование недели" Style="{StaticResource TitleLabel}"/>
-                <Label x:Name="PantryStatusLabel" Style="{StaticResource CaptionLabel}"/>
-                <Label x:Name="CoverageLabel" FontSize="13" FontAttributes="Bold"/>
-            </VerticalStackLayout>
-        </Border>
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="10,6,10,0" RowSpacing="5">
 
-        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="12,0,12,6" Padding="12">
-            <VerticalStackLayout Spacing="6">
-                <Label Text="💾 Сохранённые планы" FontSize="14" FontAttributes="Bold"/>
+        <!-- 1. СОХРАНЁННЫЕ ПЛАНЫ — сверху, горизонтальная лента -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Padding="10,7">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="💾 Сохранённые планы" FontSize="12" FontAttributes="Bold"/>
                 <Label x:Name="NoPlansLabel" Style="{StaticResource CaptionLabel}"
-                       Text="Пока нет запланированных недель."/>
-                <VerticalStackLayout x:Name="SavedWeeksPanel" Spacing="6"/>
+                       FontSize="11" Text="Пока нет запланированных недель."/>
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout x:Name="SavedWeeksPanel" Spacing="6"/>
+                </ScrollView>
             </VerticalStackLayout>
         </Border>
 
-        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="12,0,12,6" Padding="12">
-            <VerticalStackLayout Spacing="6">
-                <Label Text="Новая неделя" FontSize="13" FontAttributes="Bold"/>
-                <Border Style="{StaticResource FieldFrame}">
-                    <Picker x:Name="WeekPicker" SelectedIndexChanged="OnWeekChanged"/>
-                </Border>
-                <Label x:Name="WeekStatusLabel" Style="{StaticResource CaptionLabel}"/>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Grid.Column="0" Text="🤖 Автоматически" Clicked="OnAutoClicked"
-                            Style="{StaticResource PrimaryButton}" HeightRequest="42" FontSize="13"/>
-                    <Button Grid.Column="1" Text="✋ Вручную" Clicked="OnManualClicked"
-                            Style="{StaticResource SecondaryButton}" HeightRequest="42" FontSize="13"/>
-                </Grid>
-            </VerticalStackLayout>
-        </Border>
+        <!-- 2. ВЫБОР НЕДЕЛИ + РЕЖИМ — одна строка -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <Border Grid.Column="0" Style="{StaticResource FieldFrame}" HeightRequest="40" Padding="8,0">
+                <Picker x:Name="WeekPicker" SelectedIndexChanged="OnWeekChanged"
+                        FontSize="12" VerticalOptions="Center"/>
+            </Border>
+            <Button Grid.Column="1" Text="🤖 Авто" Clicked="OnAutoClicked"
+                    Style="{StaticResource PrimaryButton}"
+                    HeightRequest="40" WidthRequest="80" FontSize="12" Padding="0"/>
+            <Button Grid.Column="2" Text="✋ Вручную" Clicked="OnManualClicked"
+                    Style="{StaticResource SecondaryButton}"
+                    HeightRequest="40" WidthRequest="92" FontSize="12" Padding="0"/>
+        </Grid>
 
-        <ScrollView Grid.Row="3" Orientation="Horizontal" Padding="12,0,12,4">
+        <!-- 3. СТАТУС — кладовка · покрытие · режим в одну строку -->
+        <VerticalStackLayout Grid.Row="2" Spacing="1">
+            <Label x:Name="PantryStatusLabel" Style="{StaticResource CaptionLabel}"
+                   FontSize="11" LineBreakMode="TailTruncation"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Grid.Column="0" x:Name="CoverageLabel" FontSize="11" FontAttributes="Bold"
+                       LineBreakMode="TailTruncation"/>
+                <Label Grid.Column="1" x:Name="WeekStatusLabel" Style="{StaticResource CaptionLabel}"
+                       FontSize="11" LineBreakMode="TailTruncation"/>
+            </Grid>
+        </VerticalStackLayout>
+
+        <!-- 4. ДНИ НЕДЕЛИ -->
+        <ScrollView Grid.Row="3" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
             <HorizontalStackLayout x:Name="DaysStrip" Spacing="5"/>
         </ScrollView>
 
+        <!-- 5. ПЛАНИРОВАНИЕ — всё оставшееся место -->
         <ScrollView Grid.Row="4">
-            <VerticalStackLayout Padding="12,0,12,8" Spacing="0">
-                <Grid ColumnDefinitions="*,Auto" Padding="4,0,4,6">
+            <VerticalStackLayout Spacing="0" Padding="0,0,0,8">
+                <Grid ColumnDefinitions="*,Auto" Padding="2,0,2,5">
                     <Label Grid.Column="0" x:Name="DayInfoLabel" Style="{StaticResource CaptionLabel}"
-                           HorizontalOptions="Start"/>
+                           FontSize="11" HorizontalOptions="Start" LineBreakMode="TailTruncation"/>
                     <Label Grid.Column="1" x:Name="WeekTotalLabel" Style="{StaticResource CaptionLabel}"
-                           HorizontalOptions="End"/>
+                           FontSize="11" HorizontalOptions="End"/>
                 </Grid>
+
                 <VerticalStackLayout x:Name="MealsPanel" Spacing="0" HorizontalOptions="Fill"/>
-                <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}" Margin="0,6"/>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,8,0,0">
-                    <Button Grid.Column="0" Text="🔄 Пересобрать день" Clicked="OnRebuildDayClicked"
-                            Style="{StaticResource SecondaryButton}" HeightRequest="42" FontSize="12"/>
-                    <Button Grid.Column="1" Text="💾 Сохранить план" Clicked="OnSaveClicked"
-                            Style="{StaticResource PrimaryButton}" HeightRequest="42" FontSize="12"/>
+
+                <Label x:Name="StatusLabel" Style="{StaticResource CaptionLabel}"
+                       FontSize="11" Margin="0,5"/>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Margin="0,4,0,0">
+                    <Button Grid.Column="0" Text="🔄 Пересобрать" Clicked="OnRebuildDayClicked"
+                            Style="{StaticResource SecondaryButton}" HeightRequest="40" FontSize="12"/>
+                    <Button Grid.Column="1" Text="💾 Сохранить" Clicked="OnSaveClicked"
+                            Style="{StaticResource PrimaryButton}" HeightRequest="40" FontSize="12"/>
                 </Grid>
                 <Button Text="🛒 Список покупок на неделю" Clicked="OnShoppingClicked"
-                        Style="{StaticResource SecondaryButton}" HeightRequest="42" FontSize="13"
-                        Margin="0,8,0,0"/>
+                        Style="{StaticResource SecondaryButton}" HeightRequest="40" FontSize="12"
+                        Margin="0,6,0,0"/>
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

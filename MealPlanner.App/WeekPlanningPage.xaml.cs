@@ -47,7 +47,6 @@ namespace MealPlanner.App
                 _profile = await _storage.LoadProfileAsync() ?? new UserProfile();
                 _profile.EnsureFamily();
 
-                
                 _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
                 _prices = new PriceService(_cache);
 
@@ -55,14 +54,12 @@ namespace MealPlanner.App
                 WeekPicker.Items.Clear();
                 foreach (var ws in _weekStarts)
                     WeekPicker.Items.Add(WeekHelper.WeekLabel(ws));
-
                 WeekPicker.SelectedIndex = WeekHelper.IsPlanningDay ? 1 : 0;
                 _loading = false;
 
                 PantryStatusLabel.Text = "🏠 " + PantryCoverageCalculator.PantrySummary(_profile);
                 RenderSavedWeeks();
 
-                // Загружаем существующий план если есть
                 var ws2 = SelectedWeekStart();
                 var existing = WeekHelper.FindByStart(_profile.PlannedWeeks, ws2);
                 if (existing != null)
@@ -75,16 +72,19 @@ namespace MealPlanner.App
                     RenderDay();
                     RenderWeekTotal();
                     UpdateCoverage();
-                    WeekStatusLabel.Text = existing.StatusText + " · " + existing.CreatedAt.ToString("dd.MM HH:mm");
+                    WeekStatusLabel.Text = existing.StatusText;
                     StatusLabel.Text = "План загружен — можно менять блюда";
+                    RenderSavedWeeks();
                 }
                 else
                 {
-                    WeekStatusLabel.Text = "Не спланировано. Выбери режим ниже.";
+                    WeekStatusLabel.Text = "Не спланировано";
                     MealsPanel.Children.Clear();
                     DaysStrip.Children.Clear();
                     CoverageLabel.Text = "";
-                    StatusLabel.Text = "Нажми «Автоматически» или «Вручную»";
+                    DayInfoLabel.Text = "";
+                    WeekTotalLabel.Text = "";
+                    StatusLabel.Text = "Нажми «Авто» или «Вручную»";
                 }
             }
             catch (Exception ex)
@@ -120,8 +120,11 @@ namespace MealPlanner.App
                     MealsPanel.Children.Clear();
                     DaysStrip.Children.Clear();
                     CoverageLabel.Text = "";
-                    WeekStatusLabel.Text = "Не спланировано. Выбери режим ниже.";
-                    StatusLabel.Text = "Нажми «Автоматически» или «Вручную»";
+                    DayInfoLabel.Text = "";
+                    WeekTotalLabel.Text = "";
+                    WeekStatusLabel.Text = "Не спланировано";
+                    StatusLabel.Text = "Нажми «Авто» или «Вручную»";
+                    RenderSavedWeeks();
                     return;
                 }
 
@@ -135,6 +138,7 @@ namespace MealPlanner.App
                 UpdateCoverage();
                 WeekStatusLabel.Text = existing.StatusText;
                 StatusLabel.Text = "План загружен";
+                RenderSavedWeeks();
             }
             catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
         }
@@ -145,7 +149,6 @@ namespace MealPlanner.App
             if (_askedPantry) return true;
 
             bool ready = PantryCoverageCalculator.IsPantryReady(_profile);
-
             if (!ready)
             {
                 string action = await DisplayActionSheet(
@@ -172,7 +175,6 @@ namespace MealPlanner.App
 
             string summary = PantryCoverageCalculator.PantrySummary(_profile);
             bool hasLeft = PantryCoverageCalculator.HasLeftovers(_profile);
-
             string msg = "В кладовке: " + summary + "\n\n";
             if (hasLeft) msg += "🍲 Есть готовые остатки — они будут использованы первыми.\n\n";
             msg += "Учитывать домашние продукты при составлении меню?\n" +
@@ -202,11 +204,9 @@ namespace MealPlanner.App
                 StatusLabel.Text = "Составляю неделю...";
                 var ws = SelectedWeekStart();
                 var recipes = RecipeRepository.GetAll();
-
                 _planner.PrioritizeLeftovers = PantryCoverageCalculator.HasLeftovers(_profile);
 
                 _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, ws, 7, recipes));
-
                 _currentDay = 0;
                 RenderDays();
                 RenderDay();
@@ -216,7 +216,7 @@ namespace MealPlanner.App
                 var cov = PantryCoverageCalculator.ForPlan(_plan, 7,
                     _profile.UsePantry ? PantryHelper.ToDict(_profile.Pantry) : new Dictionary<string, double>());
 
-                WeekStatusLabel.Text = "Черновик — не сохранён";
+                WeekStatusLabel.Text = "Черновик";
                 StatusLabel.Text = "✅ Готово · " + cov.Text + " · меняй блюда удержанием";
 
                 if (!_buyEverything && cov.Percent < 80)
@@ -241,10 +241,8 @@ namespace MealPlanner.App
                 var ws = SelectedWeekStart();
                 var recipes = RecipeRepository.GetAll();
 
-                // Создаём пустой каркас недели
                 _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, ws, 7, recipes));
 
-                // Очищаем блюда — пользователь выберет сам
                 foreach (var day in _plan)
                     foreach (var meal in day.Meals)
                         meal.Dishes = new List<MealDish>();
@@ -255,7 +253,7 @@ namespace MealPlanner.App
                 RenderWeekTotal();
                 UpdateCoverage();
 
-                WeekStatusLabel.Text = "Ручной режим — выбери блюда";
+                WeekStatusLabel.Text = "Ручной режим";
                 StatusLabel.Text = "Нажимай «＋ Добавить блюдо» в каждом приёме";
             }
             catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
@@ -282,8 +280,8 @@ namespace MealPlanner.App
                     Margin = new Thickness(0, 0, 0, 8),
                     Padding = new Thickness(12)
                 };
-                var layout = new VerticalStackLayout { Spacing = 6 };
 
+                var layout = new VerticalStackLayout { Spacing = 6 };
                 layout.Children.Add(new Label
                 {
                     Text = meal.MealName + " · цель " + meal.TargetCalories.ToString("F0") + " ккал",
@@ -291,7 +289,6 @@ namespace MealPlanner.App
                     FontAttributes = FontAttributes.Bold
                 });
 
-                // Уже выбранные блюда
                 for (int d = 0; d < meal.Dishes.Count; d++)
                 {
                     int di = d;
@@ -349,6 +346,7 @@ namespace MealPlanner.App
 
                 double current = meal.Calories;
                 double left = meal.TargetCalories - current;
+
                 var addBtn = new Button
                 {
                     Text = left > 50
@@ -374,7 +372,6 @@ namespace MealPlanner.App
             var recipes = RecipeRepository.GetAll();
             var suitable = recipes.Where(r => _planner.IsSuitable(r, _profile)).ToList();
 
-            // Выбор типа
             var roles = new List<DishRole>();
             var opts = new List<string>();
             opts.Add("🎯 Любой тип");
@@ -409,6 +406,7 @@ namespace MealPlanner.App
             double need = Math.Max(50, meal.TargetCalories - meal.Calories);
             var pantryDict = _profile.UsePantry ? PantryHelper.ToDict(_profile.Pantry)
                                                 : new Dictionary<string, double>();
+
             var existingRoles = meal.Dishes.Where(x => x.Recipe != null)
                 .Select(x => DishCompatibility.DetectRole(x.Recipe.Title)).ToList();
             var usedIds = new HashSet<int>(meal.Dishes.Where(x => x.Recipe != null)
@@ -479,6 +477,7 @@ namespace MealPlanner.App
         private void UpdateCoverage()
         {
             if (_plan == null) { CoverageLabel.Text = ""; return; }
+
             var dict = _profile.UsePantry ? PantryHelper.ToDict(_profile.Pantry)
                                           : new Dictionary<string, double>();
             var cov = PantryCoverageCalculator.ForPlan(_plan, 7, dict);
@@ -509,8 +508,8 @@ namespace MealPlanner.App
                     Text = RussianDates.PillLabel(_plan[i].Date),
                     FontSize = 12,
                     CornerRadius = 12,
-                    HeightRequest = 36,
-                    Padding = new Thickness(12, 0),
+                    HeightRequest = 34,
+                    Padding = new Thickness(11, 0),
                     BackgroundColor = sel ? ThemeHelper.Primary : ThemeHelper.SurfaceAlt,
                     TextColor = sel ? Colors.White : ThemeHelper.Text
                 };
@@ -537,8 +536,8 @@ namespace MealPlanner.App
         {
             if (_plan == null || _currentDay >= _plan.Count) return;
             var day = _plan[_currentDay];
-
             var dp = _prices.DayPrice(day);
+
             var pantryDict = _profile.UsePantry ? PantryHelper.ToDict(_profile.Pantry)
                                                 : new Dictionary<string, double>();
             var cov = PantryCoverageCalculator.ForDay(day, pantryDict);
@@ -580,9 +579,10 @@ namespace MealPlanner.App
                             "• " + IngredientNormalizer.DisplayName(x.ProductName) + " — " +
                             (x.AmountGrams * dish.Portion).ToString("F0") + " г"))
                         : "";
+                    string tech = string.IsNullOrWhiteSpace(r.Instructions) ? "" : "\n\n" + r.Instructions;
                     string note = _profile.GetNote(r.Id);
                     string notePart = string.IsNullOrEmpty(note) ? "" : "\n\n📝 " + note;
-                    await DisplayAlert(r.Title, ings + notePart, "Закрыть");
+                    await DisplayAlert(r.Title, ings + tech + notePart, "Закрыть");
                 },
                 ShowPrice = async i =>
                 {
@@ -689,7 +689,7 @@ namespace MealPlanner.App
                 _profile.PlannedWeeks.Add(pw);
                 await _storage.SaveProfileAsync(_profile);
 
-                WeekStatusLabel.Text = pw.StatusText + " · " + pw.CreatedAt.ToString("dd.MM HH:mm");
+                WeekStatusLabel.Text = pw.StatusText;
                 RenderSavedWeeks();
                 StatusLabel.Text = "✅ Неделя " + pw.RangeText + " сохранена";
 
@@ -712,17 +712,18 @@ namespace MealPlanner.App
             RootPage.Go("shopping");
         }
 
+        // ===== КОМПАКТНАЯ ЛЕНТА СОХРАНЁННЫХ ПЛАНОВ =====
         private void RenderSavedWeeks()
         {
             SavedWeeksPanel.Children.Clear();
+
             var plans = _profile.PlannedWeeks;
             if (plans == null || plans.Count == 0)
             {
                 NoPlansLabel.IsVisible = true;
-                NoPlansLabel.Text = "Пока нет запланированных недель. Составь первую ниже.";
+                NoPlansLabel.Text = "Пока нет сохранённых недель";
                 return;
             }
-
             NoPlansLabel.IsVisible = false;
 
             foreach (var pw in plans.OrderByDescending(x => x.WeekStart).ToList())
@@ -731,68 +732,30 @@ namespace MealPlanner.App
                 bool isCurrent = _plan != null && _plan.Count > 0 &&
                                  WeekHelper.CurrentWeekStartOf(_plan[0].Date) == captured.WeekStart.Date;
 
-                var row = new Border
+                var chip = new Border
                 {
-                    BackgroundColor = isCurrent ? ThemeHelper.SurfaceAlt : Colors.Transparent,
-                    Stroke = ThemeHelper.Border,
-                    StrokeThickness = 1,
-                    Padding = new Thickness(10, 8),
+                    BackgroundColor = isCurrent ? ThemeHelper.Primary : ThemeHelper.SurfaceAlt,
+                    StrokeThickness = 0,
+                    Padding = new Thickness(10, 5),
                     StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
-                    HorizontalOptions = LayoutOptions.Fill
-                };
-
-                var grid = new Grid
-                {
-                    ColumnDefinitions = new ColumnDefinitionCollection
+                    Content = new Label
                     {
-                        new ColumnDefinition(GridLength.Star),
-                        new ColumnDefinition(GridLength.Auto),
-                        new ColumnDefinition(GridLength.Auto)
-                    },
-                    ColumnSpacing = 6
+                        Text = captured.RangeText,
+                        FontSize = 12,
+                        FontAttributes = isCurrent ? FontAttributes.Bold : FontAttributes.None,
+                        TextColor = isCurrent ? Colors.White : ThemeHelper.Text,
+                        VerticalOptions = LayoutOptions.Center
+                    }
                 };
 
-                var info = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
-                info.Children.Add(new Label
-                {
-                    Text = captured.RangeText,
-                    FontSize = 14,
-                    FontAttributes = FontAttributes.Bold
-                });
-                info.Children.Add(new Label
-                {
-                    Text = captured.StatusText + " · " + captured.CreatedAt.ToString("dd.MM HH:mm"),
-                    FontSize = 11,
-                    TextColor = ThemeHelper.TextMuted
-                });
-                grid.Children.Add(info);
+                // Одиночное нажатие — открыть план
+                var tap = new TapGestureRecognizer();
+                tap.Tapped += async (s, e) => await OpenSavedWeek(captured);
+                chip.GestureRecognizers.Add(tap);
 
-                var openBtn = new Button
-                {
-                    Text = "Открыть",
-                    FontSize = 12,
-                    HeightRequest = 34,
-                    Padding = new Thickness(10, 0),
-                    CornerRadius = 8,
-                    BackgroundColor = ThemeHelper.Primary,
-                    TextColor = Colors.White
-                };
-                openBtn.Clicked += async (s, e) => await OpenSavedWeek(captured);
-                Grid.SetColumn(openBtn, 1);
-                grid.Children.Add(openBtn);
-
-                var delBtn = new Button
-                {
-                    Text = "🗑",
-                    FontSize = 14,
-                    WidthRequest = 34,
-                    HeightRequest = 34,
-                    Padding = new Thickness(0),
-                    CornerRadius = 8,
-                    BackgroundColor = ThemeHelper.SurfaceAlt,
-                    TextColor = ThemeHelper.Danger
-                };
-                delBtn.Clicked += async (s, e) =>
+                // Двойное нажатие — удалить
+                var dbl = new TapGestureRecognizer { NumberOfTapsRequired = 2 };
+                dbl.Tapped += async (s, e) =>
                 {
                     bool ok = await DisplayAlert("Удалить план?",
                         "План на " + captured.RangeText + " будет удалён.", "Удалить", "Отмена");
@@ -802,11 +765,9 @@ namespace MealPlanner.App
                     RenderSavedWeeks();
                     StatusLabel.Text = "План удалён";
                 };
-                Grid.SetColumn(delBtn, 2);
-                grid.Children.Add(delBtn);
+                chip.GestureRecognizers.Add(dbl);
 
-                row.Content = grid;
-                SavedWeeksPanel.Children.Add(row);
+                SavedWeeksPanel.Children.Add(chip);
             }
         }
 
@@ -830,17 +791,15 @@ namespace MealPlanner.App
                 var recipes = RecipeRepository.GetAll();
                 _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, pw.WeekStart, 7, recipes));
                 WeekHelper.ApplyTo(pw, _plan, recipes);
-
                 _currentDay = 0;
+
                 RenderDays();
                 RenderDay();
                 RenderWeekTotal();
                 RenderSavedWeeks();
                 UpdateCoverage();
+                WeekStatusLabel.Text = pw.StatusText;
 
-                WeekStatusLabel.Text = pw.StatusText + " · " + pw.CreatedAt.ToString("dd.MM HH:mm");
-
-                // Если есть остатки — предлагаем переприоритизировать
                 if (PantryCoverageCalculator.HasLeftovers(_profile))
                 {
                     bool reprio = await DisplayAlert("Есть готовые остатки 🍲",

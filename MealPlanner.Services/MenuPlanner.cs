@@ -7,31 +7,31 @@ namespace MealPlanner.Services
 {
     public class MenuPlanner
     {
-        private const int MaxDishes = 4;
-        private const int Prefilter = 18;
+        // === ОГРАНИЧЕНИЯ ПОИСКА (защита от комбинаторного взрыва) ===
+        private const int MaxDishes = 3;          // макс блюд в приёме (было 4)
+        private const int Prefilter = 10;         // рецептов-кандидатов (было 18)
+        private const int MaxCandidates = 3000;   // потолок найденных комбинаций
+        private const int MaxEnumerateSteps = 60000; // потолок шагов перебора
+
         private const double FavoriteBonus = 8;
         private const double PantryBonus = 14;
 
-        // Минимальное покрытие кладовкой (по массе продуктов)
+        private int _steps;   // счётчик шагов внутри одного BuildCombo
+
         public double MinPantryCoverage { get; set; } = 80.0;
-
-        // Учитывать кладовку при подборе
         public bool UsePantry { get; set; } = true;
-
-        // Приоритет остатков готовых блюд
         public bool PrioritizeLeftovers { get; set; } = true;
 
         public bool IsSuitable(Recipe recipe, UserProfile profile)
         {
             if (recipe == null || recipe.Calories <= 0) return false;
 
-            // Исключения по типам рыбы
             if (!FishHelper.RecipeAllowed(recipe, profile.ExcludeWhiteFish, profile.ExcludeRedFish))
                 return false;
 
             profile.EnsureFamily();
-
             var taste = FamilyHelper.MergeTastes(profile.Family, profile.Taste);
+
             if (taste != null && taste.IsDisliked(recipe.Id)) return false;
             if (taste != null && taste.GetRecipeFrequency(recipe.Id) == FrequencyPreference.Never) return false;
 
@@ -89,20 +89,20 @@ namespace MealPlanner.Services
             public double CoveragePercent;
         }
 
+        // Только 3 варианта порции вместо 9 — главный источник экономии
         private static List<double> PortionsFor(double target, double recipeKcal)
         {
             if (recipeKcal <= 0) return new List<double> { 1.0 };
             double ideal = target / recipeKcal;
             double baseP = Math.Round(ideal * 4.0) / 4.0;
-            var opts = new HashSet<double>();
-            for (double delta = -1.0; delta <= 1.0; delta += 0.25)
+
+            var list = new List<double>();
+            for (double delta = -0.25; delta <= 0.251; delta += 0.25)
             {
-                double v = baseP + delta;
-                if (v >= 0.25 && v <= 10.0) opts.Add(Math.Round(v, 2));
+                double v = Math.Round(baseP + delta, 2);
+                if (v >= 0.25 && v <= 10.0 && !list.Contains(v)) list.Add(v);
             }
-            if (opts.Count == 0) opts.Add(Math.Max(0.25, Math.Round(ideal, 2)));
-            var list = opts.ToList();
-            list.Sort();
+            if (list.Count == 0) list.Add(Math.Max(0.25, Math.Round(ideal, 2)));
             return list;
         }
 
@@ -122,20 +122,21 @@ namespace MealPlanner.Services
         }
 
         private List<MealDish> BuildCombo(double targetMin, double targetIdeal, double targetMax,
-    List<Recipe> pool, HashSet<int> dayUsed, HashSet<int> favorites,
-    Dictionary<string, double> pantry, string mealName, int seed,
-    List<PantryItem> pantryItems, TasteProfile taste, int mealsPerDay, List<Recipe> allRecipes)
+            List<Recipe> pool, HashSet<int> dayUsed, HashSet<int> favorites,
+            Dictionary<string, double> pantry, string mealName, int seed,
+            List<PantryItem> pantryItems, TasteProfile taste, int mealsPerDay, List<Recipe> allRecipes)
         {
             var rnd = new Random(seed);
             bool usePantry = UsePantry && pantry != null && pantry.Count > 0;
 
             var fitting = pool
-                .Where(r => !DishCompatibility.IsDrink(r.Title))   // напитки отдельно
+                .Where(r => !DishCompatibility.IsDrink(r.Title))
                 .Where(r => DishCompatibility.FitsMealStrict(r, mealName, mealsPerDay))
                 .ToList();
+
             if (fitting.Count == 0) fitting = pool;
 
-            // Сортируем по покрытию кладовкой если включено
+            // Префильтр: НЕ удваиваем при кладовке — это и вызывало взрыв
             List<Recipe> ranked;
             if (usePantry)
             {
@@ -148,15 +149,17 @@ namespace MealPlanner.Services
                     })
                     .OrderByDescending(x => x.Cov * 2 + x.Urg)
                     .ThenBy(x => Math.Abs(x.R.Calories - targetIdeal * 0.5))
-                    .Take(Prefilter * 2)
+                    .Take(Prefilter)
                     .Select(x => x.R)
                     .ToList();
             }
             else
             {
                 ranked = fitting.OrderBy(r => Math.Abs(r.Calories - targetIdeal * 0.5))
-                                .Take(Prefilter).ToList();
+                    .Take(Prefilter).ToList();
             }
+
+            if (ranked.Count == 0) return new List<MealDish>();
 
             var oftenIds = new HashSet<int>();
             if (taste != null && taste.RecipeFrequency != null)
@@ -176,7 +179,6 @@ namespace MealPlanner.Services
                 double exp = PantryCoverageCalculator.UrgencyBonus(r, pantryItems);
                 double ts = DishCategories.RecipeScore(r, taste);
                 double sim = RecipeSimilarity.SimilarityBonus(r, favSignatures);
-
                 double eveningFactor = isEvening
                     ? DishCompatibility.EveningPortionFactor(r.Title, mealName, mealsPerDay) : 1.0;
 
@@ -208,11 +210,16 @@ namespace MealPlanner.Services
             }
 
             var candidates = new List<KeyValuePair<double, List<Option>>>();
+            _steps = 0;
+
             for (int n = 1; n <= MaxDishes; n++)
+            {
                 Enumerate(options, n, 0, new List<Option>(), dayUsed, favorites,
                     targetMin, targetIdeal, targetMax, candidates, mealName, mealsPerDay, oftenIds);
+                if (_steps >= MaxEnumerateSteps) break;
+            }
 
-            // ФИЛЬТР ПО ПОКРЫТИЮ: оставляем только комбинации >= порога
+            // Фильтр по покрытию кладовкой
             if (usePantry && candidates.Count > 0)
             {
                 var filtered = new List<KeyValuePair<double, List<Option>>>();
@@ -229,7 +236,6 @@ namespace MealPlanner.Services
                     if (pct >= MinPantryCoverage - 0.5) filtered.Add(c);
                 }
 
-                // Если строгий фильтр всё отсёк — берём лучшие по покрытию
                 if (filtered.Count > 0) candidates = filtered;
                 else
                 {
@@ -307,6 +313,11 @@ namespace MealPlanner.Services
             List<KeyValuePair<double, List<Option>>> results,
             string mealName, int mealsPerDay, HashSet<int> oftenIds)
         {
+            // ЖЁСТКИЕ ПОТОЛКИ — гарантируют завершение
+            if (_steps >= MaxEnumerateSteps) return;
+            if (results.Count >= MaxCandidates) return;
+            _steps++;
+
             if (current.Count == need)
             {
                 var ids = new HashSet<int>();
@@ -323,13 +334,15 @@ namespace MealPlanner.Services
                     if (dayUsed.Contains(o.Recipe.Id) && !allowRepeat) return;
 
                     if (Math.Abs(o.Portion - 1.0) > 0.01) nonStandard++;
+
                     total += o.Calories;
                     roles.Add(o.Role);
 
                     if (favorites != null && favorites.Contains(o.Recipe.Id)) bonus += FavoriteBonus;
-                    bonus += o.PantryScore * PantryBonus * 2;      // удвоенный вес
+                    bonus += o.PantryScore * PantryBonus * 2;
                     bonus += o.ExpiryScore;
-                    bonus += o.CoveragePercent * 0.8;              // ← ДОБАВИТЬ
+                    bonus += o.CoveragePercent * 0.8;
+
                     penalty += o.TasteScore;
                     penalty += o.SimilarityScore;
                     penalty += DishCompatibility.EveningPenalty(o.Recipe.Title, mealName, mealsPerDay);
@@ -338,7 +351,6 @@ namespace MealPlanner.Services
 
                 if (total < targetMin * 0.85) return;
                 if (total > targetMax * 1.15) return;
-
                 if (nonStandard > 2) return;
                 if (!DishCompatibility.AllCompatible(roles)) return;
                 if (!DishCompatibility.HasRequiredGarnish(roles, mealName, mealsPerDay)) return;
@@ -346,12 +358,16 @@ namespace MealPlanner.Services
                 penalty += nonStandard * 3;
                 double deviation = Math.Abs(total - targetIdeal) * 0.5;
                 double score = deviation + penalty - bonus;
+
                 results.Add(new KeyValuePair<double, List<Option>>(score, new List<Option>(current)));
                 return;
             }
 
             for (int i = start; i < options.Count; i++)
             {
+                if (_steps >= MaxEnumerateSteps) return;
+                if (results.Count >= MaxCandidates) return;
+
                 current.Add(options[i]);
                 Enumerate(options, need, i + 1, current, dayUsed, favorites,
                     targetMin, targetIdeal, targetMax, results, mealName, mealsPerDay, oftenIds);
@@ -411,8 +427,8 @@ namespace MealPlanner.Services
 
                 double left = daily.Calories - accumulated;
                 if (left < 150) left = 150;
-
                 int remainingMeals = n - i;
+
                 double targetIdeal = ideal[i];
                 double targetMin = mins[i];
                 double targetMax = maxs[i];
@@ -448,8 +464,6 @@ namespace MealPlanner.Services
                 }
                 accumulated += mealKcal;
 
-                // Добавляем напиток если есть подходящий
-                // Напиток только если есть еда, не более 1 порции на человека
                 var drink = PickDrink(suitable, usedIds, names[i], seedBase + i,
                     profile.PeopleCount, dishes);
                 if (drink != null)
@@ -475,6 +489,7 @@ namespace MealPlanner.Services
         {
             if (day == null || day.Meals == null) return false;
             if (mealIndex < 0 || mealIndex >= day.Meals.Count) return false;
+
             var meal = day.Meals[mealIndex];
             if (dishIndex < 0 || dishIndex >= meal.Dishes.Count) return false;
 
@@ -484,6 +499,7 @@ namespace MealPlanner.Services
             double otherCalories = 0;
             var usedInMeal = new HashSet<int>();
             var otherRoles = new List<DishRole>();
+
             for (int i = 0; i < meal.Dishes.Count; i++)
             {
                 var d = meal.Dishes[i];
@@ -515,6 +531,7 @@ namespace MealPlanner.Services
             var favSigs = RecipeSimilarity.BuildFavoriteSignatures(profile.FavoriteRecipeIds, recipes);
 
             var cands = new List<KeyValuePair<double, MealDish>>();
+
             foreach (var r in suitable)
             {
                 if (usedInMeal.Contains(r.Id)) continue;
@@ -546,8 +563,8 @@ namespace MealPlanner.Services
                         fp = Math.Round(portion * ef * 4) / 4.0;
                         if (fp < 0.25) fp = 0.25;
                     }
-
                     double kcal = r.Calories * fp;
+
                     double score = Math.Abs(kcal - need) * 0.6;
                     if (favs.Contains(r.Id)) score -= FavoriteBonus;
                     score -= ps * PantryBonus;
@@ -562,11 +579,12 @@ namespace MealPlanner.Services
             }
 
             if (cands.Count == 0) return false;
+
             cands.Sort((a, b) => a.Key.CompareTo(b.Key));
             double best = cands[0].Key;
             var near = cands.Where(c => c.Key <= best + 12).Take(6).ToList();
-            meal.Dishes[dishIndex] = near[new Random().Next(near.Count)].Value;
 
+            meal.Dishes[dishIndex] = near[new Random().Next(near.Count)].Value;
             meal.IsFavorite = meal.Dishes.Any(d => d.Recipe != null && favs.Contains(d.Recipe.Id));
             return true;
         }
@@ -574,6 +592,7 @@ namespace MealPlanner.Services
         public void RebuildMeal(DayPlan day, int mealIndex, UserProfile profile, List<Recipe> recipes)
         {
             if (day == null || mealIndex < 0 || mealIndex >= day.Meals.Count) return;
+
             var suitable = recipes.Where(r => IsSuitable(r, profile)).ToList();
             if (suitable.Count == 0) return;
 
@@ -640,12 +659,9 @@ namespace MealPlanner.Services
             return plan;
         }
 
-        // Подбор напитка к приёму пищи
-        // Напиток к приёму пищи: только если есть еда, максимум 1 порция на человека
         private MealDish PickDrink(List<Recipe> pool, HashSet<int> used, string mealName,
             int seed, int peopleCount, List<MealDish> foodDishes)
         {
-            // Напиток НЕ подаётся отдельно — только вместе с едой
             if (foodDishes == null || foodDishes.Count == 0) return null;
 
             bool hasRealFood = false;
@@ -671,25 +687,14 @@ namespace MealPlanner.Services
                 preferred = drinks.Where(r => ContainsAny(r.Title, "компот", "морс", "квас", "чай", "вода", "узвар")).ToList();
 
             if (preferred.Count == 0) preferred = drinks;
-
             var pick = preferred[rnd.Next(preferred.Count)];
 
-            // Максимум 1 порция на человека
             double portion = Math.Max(1, peopleCount);
             if (portion > 6) portion = 6;
-
             return new MealDish { Recipe = pick, Portion = portion };
         }
 
         private static bool ContainsAny(string text, params string[] words)
-        {
-            if (string.IsNullOrEmpty(text)) return false;
-            string t = text.ToLower();
-            foreach (var w in words) if (t.Contains(w)) return true;
-            return false;
-        }
-
-        private static bool Contains(string text, params string[] words)
         {
             if (string.IsNullOrEmpty(text)) return false;
             string t = text.ToLower();
