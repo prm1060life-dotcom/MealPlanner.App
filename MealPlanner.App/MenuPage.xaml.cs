@@ -113,7 +113,9 @@ namespace MealPlanner.App
                 }
                 _profile.EnsureFamily();
 
-                var recipes = await Task.Run(() => RecipeRepository.GetAll());
+                _loading.Update("Загружаю рецепты...");
+                await App.EnsureRecipesAsync();          // ждём уже идущий Warmup
+                var recipes = RecipeRepository.GetAll(); // теперь мгновенно из кэша
 
                 var pending = PendingPlan.Take();
                 if (pending != null && pending.Count > 0)

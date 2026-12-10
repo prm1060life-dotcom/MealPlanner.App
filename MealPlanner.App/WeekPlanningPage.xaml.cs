@@ -64,6 +64,7 @@ namespace MealPlanner.App
                 var existing = WeekHelper.FindByStart(_profile.PlannedWeeks, ws2);
                 if (existing != null)
                 {
+                    await App.EnsureRecipesAsync();
                     var recipes = RecipeRepository.GetAll();
                     _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, ws2, 7, recipes));
                     WeekHelper.ApplyTo(existing, _plan, recipes);
@@ -128,6 +129,7 @@ namespace MealPlanner.App
                     return;
                 }
 
+                await App.EnsureRecipesAsync();
                 var recipes = RecipeRepository.GetAll();
                 _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, ws, 7, recipes));
                 WeekHelper.ApplyTo(existing, _plan, recipes);
@@ -203,6 +205,7 @@ namespace MealPlanner.App
 
                 StatusLabel.Text = "Составляю неделю...";
                 var ws = SelectedWeekStart();
+                await App.EnsureRecipesAsync();
                 var recipes = RecipeRepository.GetAll();
                 _planner.PrioritizeLeftovers = PantryCoverageCalculator.HasLeftovers(_profile);
 
@@ -239,6 +242,7 @@ namespace MealPlanner.App
                 if (!await EnsurePantryDecision()) return;
 
                 var ws = SelectedWeekStart();
+                await App.EnsureRecipesAsync();
                 var recipes = RecipeRepository.GetAll();
 
                 _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, ws, 7, recipes));
@@ -788,6 +792,7 @@ namespace MealPlanner.App
                     }
                 }
 
+                await App.EnsureRecipesAsync();
                 var recipes = RecipeRepository.GetAll();
                 _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, pw.WeekStart, 7, recipes));
                 WeekHelper.ApplyTo(pw, _plan, recipes);

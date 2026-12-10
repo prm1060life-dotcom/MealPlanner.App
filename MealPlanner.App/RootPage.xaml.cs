@@ -22,8 +22,14 @@ namespace MealPlanner.App
             _menu.ItemSelected += OnMenuItemSelected;
             Flyout = _menu;
 
-            
-            _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
+
+            // вместо прямого создания в конструкторе
+            _cache = null;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                var c = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
+                MainThread.BeginInvokeOnMainThread(() => _cache = c);
+            });
 
             Detail = new NavigationPage(new MenuPage(_storage));
             _menu.SetActive("menu");

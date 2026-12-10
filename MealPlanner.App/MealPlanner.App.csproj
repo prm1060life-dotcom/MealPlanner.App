@@ -69,6 +69,12 @@
     <ProjectReference Include="..\MealPlanner.Data\MealPlanner.Data.csproj" />
     <ProjectReference Include="..\MealPlanner.Services\MealPlanner.Services.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <MauiAsset Update="Resources\Raw\recipes.db">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </MauiAsset>
+  </ItemGroup>
   <ItemGroup>
     <MauiXaml Update="App.xaml">
       <Generator>MSBuild:Compile</Generator>
@@ -79,5 +85,8 @@
     <MauiXaml Update="Resources\Styles\Styles.xaml">
       <Generator>MSBuild:Compile</Generator>
     </MauiXaml>
+  </ItemGroup>
+  <ItemGroup>
+    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

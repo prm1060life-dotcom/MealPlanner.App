@@ -4,5 +4,6 @@
   </Project>
   <Project Path="MealPlanner.Core/MealPlanner.Core.csproj" />
   <Project Path="MealPlanner.Data/MealPlanner.Data.csproj" />
+  <Project Path="MealPlanner.DbBuilder/MealPlanner.DbBuilder.csproj" Id="797c64a4-d393-4d75-b90e-92fe3a0eb09b" />
   <Project Path="MealPlanner.Services/MealPlanner.Services.csproj" />
 </Solution>

@@ -8,7 +8,7 @@ namespace MealPlanner.Data
     /// Генератор рецептов. Вызывается ТОЛЬКО один раз при инициализации базы.
     /// Содержит всю логику построения ~2000 рецептов с детальными инструкциями.
     /// </summary>
-    internal static class RecipeGenerator
+    public static class RecipeGenerator
     {
         private static int _id = 1;
 
