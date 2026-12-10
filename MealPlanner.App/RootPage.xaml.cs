@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Storage;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
 using MealPlanner.Data;
@@ -22,14 +23,7 @@ namespace MealPlanner.App
             _menu.ItemSelected += OnMenuItemSelected;
             Flyout = _menu;
 
-
-            // вместо прямого создания в конструкторе
-            _cache = null;
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                var c = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
-                MainThread.BeginInvokeOnMainThread(() => _cache = c);
-            });
+            _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
 
             Detail = new NavigationPage(new MenuPage(_storage));
             _menu.SetActive("menu");

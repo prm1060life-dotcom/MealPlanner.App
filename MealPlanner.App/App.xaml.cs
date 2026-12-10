@@ -1,20 +1,19 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Microsoft.Maui.Storage;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
 using MealPlanner.Data;
-using Microsoft.Maui.Storage;
 
 namespace MealPlanner.App
 {
     public partial class App : Application
     {
         private readonly ProfileStorage _storage;
+        private const int DbVersion = 1;
 
         public static bool RecipesReady { get; private set; }
         public static Task WarmupTask { get; private set; }
-
-        private const int DbVersion = 1;   // увеличивай при обновлении recipes.db
 
         public App(ProfileStorage storage)
         {

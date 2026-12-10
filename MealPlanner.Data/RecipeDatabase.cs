@@ -10,7 +10,6 @@ namespace MealPlanner.Data
         private static List<Recipe> _all;
         private static readonly object _lock = new object();
 
-        /// Подключить готовую БД. Вызывается один раз при старте.
         public static void Init(string dbPath)
         {
             lock (_lock)
@@ -27,8 +26,8 @@ namespace MealPlanner.Data
             {
                 if (_all != null) return _all;
                 _all = _store != null
-                    ? _store.GetAll()                 // чтение готовой БД ~0.2 сек
-                    : RecipeGenerator.GenerateAll();  // fallback если Init не вызван
+                    ? _store.GetAll()
+                    : RecipeGenerator.GenerateAll();
                 return _all;
             }
         }

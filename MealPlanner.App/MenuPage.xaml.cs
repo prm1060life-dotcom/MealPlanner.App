@@ -1,7 +1,8 @@
-using System;
+п»їusing System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.Maui.Controls;
 using MealPlanner.App.Controls;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
@@ -27,16 +28,18 @@ namespace MealPlanner.App
         public MenuPage(ProfileStorage storage)
         {
             InitializeComponent();
-            // Оверлей поверх всего
+
             if (Content is Grid rootGrid)
             {
                 rootGrid.Children.Add(_loading);
                 Grid.SetRowSpan(_loading, rootGrid.RowDefinitions.Count);
             }
+
             _storage = storage;
             _planner = new MenuPlanner();
             _ring = new CalorieRing(76);
             RingHost.Content = _ring;
+
             Loaded += async (s, e) =>
             {
                 if (_initialized) return;
@@ -49,13 +52,11 @@ namespace MealPlanner.App
                 if (_plan != null) { RenderDaysStrip(); RenderDay(); }
             };
 
-            
-
             Refresher.Command = new Command(async () =>
             {
                 try
                 {
-                    PriceStatusLabel.Text = "Обновляю цены...";
+                    PriceStatusLabel.Text = "РћР±РЅРѕРІР»СЏСЋ С†РµРЅС‹...";
                     if (_plan != null)
                     {
                         var ings = _prices.IngredientsOf(_plan, _plan.Count);
@@ -64,7 +65,7 @@ namespace MealPlanner.App
                         RenderDay();
                     }
                     PriceStatusLabel.Text = _prices.StatusText;
-                    StatusLabel.Text = "? Цены обновлены";
+                    StatusLabel.Text = "Р¦РµРЅС‹ РѕР±РЅРѕРІР»РµРЅС‹ В· С‚РѕРІР°СЂРѕРІ: " + _cache.Count();
                 }
                 catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
                 finally { Refresher.IsRefreshing = false; }
@@ -92,14 +93,14 @@ namespace MealPlanner.App
 
         private int GetSelectedDays()
         {
-            return 1;   // всегда день
+            return 1;
         }
 
         private async Task InitAsync()
         {
             try
             {
-                _loading.Show("Загружаю профиль...");
+                _loading.Show("Р—Р°РіСЂСѓР¶Р°СЋ РїСЂРѕС„РёР»СЊ...");
 
                 _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
                 _prices = new PriceService(_cache);
@@ -113,15 +114,15 @@ namespace MealPlanner.App
                 }
                 _profile.EnsureFamily();
 
-                _loading.Update("Загружаю рецепты...");
-                await App.EnsureRecipesAsync();          // ждём уже идущий Warmup
-                var recipes = RecipeRepository.GetAll(); // теперь мгновенно из кэша
+                _loading.Update("Р—Р°РіСЂСѓР¶Р°СЋ СЂРµС†РµРїС‚С‹...");
+                await App.EnsureRecipesAsync();
+                var recipes = RecipeRepository.GetAll();
 
                 var pending = PendingPlan.Take();
                 if (pending != null && pending.Count > 0)
                 {
                     _plan = pending;
-                    StatusLabel.Text = "? Применён сохранённый план";
+                    StatusLabel.Text = "РџСЂРёРјРµРЅС‘РЅ СЃРѕС…СЂР°РЅС‘РЅРЅС‹Р№ РїР»Р°РЅ";
                 }
                 else
                 {
@@ -130,11 +131,11 @@ namespace MealPlanner.App
                     if (cached != null)
                     {
                         _plan = cached;
-                        StatusLabel.Text = "Меню загружено · " + recipes.Count + " рецептов";
+                        StatusLabel.Text = "РњРµРЅСЋ Р·Р°РіСЂСѓР¶РµРЅРѕ В· " + recipes.Count + " СЂРµС†РµРїС‚РѕРІ";
                     }
                     else
                     {
-                        _loading.Update("Составляю меню...");
+                        _loading.Update("РЎРѕСЃС‚Р°РІР»СЏСЋ РјРµРЅСЋ...");
                         var prof = _profile;
                         _plan = await Task.Run(() => _planner.BuildPlanFrom(prof, DateTime.Today, days, recipes));
 
@@ -143,7 +144,7 @@ namespace MealPlanner.App
                                 WeekHelper.ApplyTo(pw, _plan, recipes);
 
                         await SaveCachedPlan(days);
-                        StatusLabel.Text = "? Меню составлено · " + recipes.Count + " рецептов";
+                        StatusLabel.Text = "РњРµРЅСЋ СЃРѕСЃС‚Р°РІР»РµРЅРѕ В· " + recipes.Count + " СЂРµС†РµРїС‚РѕРІ";
                     }
                 }
 
@@ -162,7 +163,6 @@ namespace MealPlanner.App
             }
         }
 
-        // Загрузка кэша меню
         private List<DayPlan> TryLoadCachedPlan(int days, List<Recipe> recipes)
         {
             try
@@ -211,7 +211,6 @@ namespace MealPlanner.App
             catch { return null; }
         }
 
-        // Сохранение кэша
         private async Task SaveCachedPlan(int days)
         {
             try
@@ -245,7 +244,6 @@ namespace MealPlanner.App
             catch { }
         }
 
-        // Сброс кэша — вызывать при ручном пересборе
         private async Task ClearCache()
         {
             _profile.TodayMenuJson = null;
@@ -260,14 +258,19 @@ namespace MealPlanner.App
             try
             {
                 var ings = _prices.IngredientsOf(_plan, _plan.Count);
+                PriceStatusLabel.Text = "РџСЂРѕРґСѓРєС‚РѕРІ РІ РјРµРЅСЋ: " + ings.Count;
+
                 var progress = new Progress<string>(s => PriceStatusLabel.Text = s);
                 bool updated = await _prices.AutoRefreshAsync(ings, progress);
+
                 if (updated) RenderDay();
-                PriceStatusLabel.Text = _prices.StatusText;
+                PriceStatusLabel.Text = _prices.HasPrices
+                    ? _prices.StatusText
+                    : "Р¦РµРЅ РЅРµС‚ В· С‚РѕРІР°СЂРѕРІ РІ Р±Р°Р·Рµ: " + _cache.Count();
             }
-            catch
+            catch (Exception ex)
             {
-                PriceStatusLabel.Text = _prices.HasPrices ? _prices.StatusText : AppTexts.ErrPrices;
+                PriceStatusLabel.Text = "РћС€РёР±РєР° С†РµРЅ: " + ex.Message;
             }
             finally { _refreshing = false; }
         }
@@ -307,13 +310,13 @@ namespace MealPlanner.App
                 _ring.Update(eatenOnDay.Calories, t.Calories, day.TotalCalories, ThemeHelper.IsDark);
 
                 MacroChips.Children.Clear();
-                MacroChips.Children.Add(MealCardBuilder.Chip("Б " + day.TotalProteins.ToString("F0"),
+                MacroChips.Children.Add(MealCardBuilder.Chip("Р‘ " + day.TotalProteins.ToString("F0"),
                     ThemeColors.ProteinTextLight, ThemeColors.ProteinTextDark,
                     ThemeColors.ProteinBgLight, ThemeColors.ProteinBgDark));
-                MacroChips.Children.Add(MealCardBuilder.Chip("Ж " + day.TotalFats.ToString("F0"),
+                MacroChips.Children.Add(MealCardBuilder.Chip("Р– " + day.TotalFats.ToString("F0"),
                     ThemeColors.FatTextLight, ThemeColors.FatTextDark,
                     ThemeColors.FatBgLight, ThemeColors.FatBgDark));
-                MacroChips.Children.Add(MealCardBuilder.Chip("У " + day.TotalCarbs.ToString("F0"),
+                MacroChips.Children.Add(MealCardBuilder.Chip("РЈ " + day.TotalCarbs.ToString("F0"),
                     ThemeColors.CarbTextLight, ThemeColors.CarbTextDark,
                     ThemeColors.CarbBgLight, ThemeColors.CarbBgDark));
 
@@ -323,7 +326,7 @@ namespace MealPlanner.App
 
                 if (budget > 0)
                 {
-                    DayCostLabel.Text = dp.Text + " / " + budget.ToString("F2") + " р. (" + people + " чел.)";
+                    DayCostLabel.Text = dp.Text + " / " + budget.ToString("F2") + " СЂ. (" + people + " С‡РµР».)";
                     decimal ratio = dp.Cost / budget;
                     if (ratio <= 1.0m) DayCostLabel.TextColor = ThemeHelper.Primary;
                     else if (ratio <= 1.15m) DayCostLabel.TextColor = ThemeHelper.Warning;
@@ -331,21 +334,21 @@ namespace MealPlanner.App
                 }
                 else
                 {
-                    DayCostLabel.Text = dp.Text + (people > 1 ? " (" + people + " чел.)" : "");
+                    DayCostLabel.Text = dp.Text + (people > 1 ? " (" + people + " С‡РµР».)" : "");
                     DayCostLabel.TextColor = ThemeHelper.Primary;
                 }
 
                 var pw = _prices.RangePrice(_plan, 7);
                 var pm = _prices.RangePrice(_plan, 30);
-                string weekMonth = "Неделя " + pw.Cost.ToString("F2") + " · Месяц " + pm.Cost.ToString("F2") + " р.";
+                string weekMonth = "РќРµРґРµР»СЏ " + pw.Cost.ToString("F2") + " В· РњРµСЃСЏС† " + pm.Cost.ToString("F2") + " СЂ.";
                 if (budget > 0)
                 {
                     decimal weekBudget = budget * 7;
                     decimal monthBudget = budget * 30;
                     if (pw.Cost > weekBudget)
-                        weekMonth += "\n?? Неделя: +" + (pw.Cost - weekBudget).ToString("F2") + " р. сверх бюджета";
+                        weekMonth += "\nРќРµРґРµР»СЏ: +" + (pw.Cost - weekBudget).ToString("F2") + " СЂ. СЃРІРµСЂС… Р±СЋРґР¶РµС‚Р°";
                     if (pm.Cost > monthBudget)
-                        weekMonth += "\n?? Месяц: +" + (pm.Cost - monthBudget).ToString("F2") + " р. сверх бюджета";
+                        weekMonth += "\nРњРµСЃСЏС†: +" + (pm.Cost - monthBudget).ToString("F2") + " СЂ. СЃРІРµСЂС… Р±СЋРґР¶РµС‚Р°";
                 }
                 RangeCostLabel.Text = weekMonth;
 
@@ -366,7 +369,7 @@ namespace MealPlanner.App
                 {
                     _planner.RebuildMeal(day, i, _profile, RecipeRepository.GetAll());
                     RenderDay();
-                    StatusLabel.Text = "Приём пересобран";
+                    StatusLabel.Text = "РџСЂРёС‘Рј РїРµСЂРµСЃРѕР±СЂР°РЅ";
                 },
 
                 ReplaceDish = async (m, d) =>
@@ -383,8 +386,8 @@ namespace MealPlanner.App
                     day.Meals[m].IsFavorite = day.Meals[m].Dishes
                         .Any(x => x.Recipe != null && _profile.IsFavorite(x.Recipe.Id));
                     StatusLabel.Text = _profile.IsFavorite(r.Id)
-                        ? "?? В любимых — подберём похожие"
-                        : "?? Убрано";
+                        ? "Р’ Р»СЋР±РёРјС‹С… вЂ” РїРѕРґР±РµСЂС‘Рј РїРѕС…РѕР¶РёРµ"
+                        : "РЈР±СЂР°РЅРѕ РёР· Р»СЋР±РёРјС‹С…";
                     RenderDay();
                 },
 
@@ -398,17 +401,17 @@ namespace MealPlanner.App
                     if (existing != null)
                     {
                         int willReturn = existing.Used != null ? existing.Used.Count(u => u.WasEnough) : 0;
-                        bool undo = await DisplayAlert("Отменить готовку?",
-                            existing.Title + " · " + existing.PortionsText + "\n\n" +
+                        bool undo = await DisplayAlert("РћС‚РјРµРЅРёС‚СЊ РіРѕС‚РѕРІРєСѓ?",
+                            existing.Title + " В· " + existing.PortionsText + "\n\n" +
                             (willReturn > 0
-                                ? "В кладовку вернётся " + willReturn + " продуктов."
-                                : "Продукты не списывались."),
-                            "Отменить готовку", "Назад");
+                                ? "Р’ РєР»Р°РґРѕРІРєСѓ РІРµСЂРЅС‘С‚СЃСЏ " + willReturn + " РїСЂРѕРґСѓРєС‚РѕРІ."
+                                : "РџСЂРѕРґСѓРєС‚С‹ РЅРµ СЃРїРёСЃС‹РІР°Р»РёСЃСЊ."),
+                            "РћС‚РјРµРЅРёС‚СЊ РіРѕС‚РѕРІРєСѓ", "РќР°Р·Р°Рґ");
                         if (!undo) return;
                         CookingHelper.Undo(existing, _profile.Pantry);
                         _profile.CookedHistory.Remove(existing);
                         await _storage.SaveProfileAsync(_profile);
-                        StatusLabel.Text = "?? Готовка отменена, продукты возвращены";
+                        StatusLabel.Text = "Р“РѕС‚РѕРІРєР° РѕС‚РјРµРЅРµРЅР°, РїСЂРѕРґСѓРєС‚С‹ РІРѕР·РІСЂР°С‰РµРЅС‹";
                         RenderDay();
                         return;
                     }
@@ -438,12 +441,12 @@ namespace MealPlanner.App
                     await _storage.SaveProfileAsync(_profile);
 
                     int notEnough = record.Used.Count(u => !u.WasEnough);
-                    string msg = "?? Приготовлено " + cookResult.TotalPortions.ToString("0.##") + " пор.";
+                    string msg = "РџСЂРёРіРѕС‚РѕРІР»РµРЅРѕ " + cookResult.TotalPortions.ToString("0.##") + " РїРѕСЂ.";
                     if (cookResult.StoredPortions > 0)
-                        msg += " · отложено " + cookResult.StoredPortions.ToString("0.##") +
-                               (cookResult.StorePlace == StoragePlace.Freezer ? " ??" : " ??");
+                        msg += " В· РѕС‚Р»РѕР¶РµРЅРѕ " + cookResult.StoredPortions.ToString("0.##") +
+                               (cookResult.StorePlace == StoragePlace.Freezer ? " (РјРѕСЂРѕР·РёР»РєР°)" : " (С…РѕР»РѕРґРёР»СЊРЅРёРє)");
                     if (notEnough > 0)
-                        msg += " · " + notEnough + " ингр. не хватило";
+                        msg += " В· " + notEnough + " РёРЅРіСЂ. РЅРµ С…РІР°С‚РёР»Рѕ";
                     StatusLabel.Text = msg;
                     RenderDay();
                 },
@@ -454,11 +457,12 @@ namespace MealPlanner.App
                     var r = dish.Recipe;
                     if (r == null) return;
 
-                    string action = await DisplayActionSheet(r.Title, "Отмена", null,
-                        "????? Режим готовки",
-                        "?? Ингредиенты и технология");
+                    const string CookBtn = "Р РµР¶РёРј РіРѕС‚РѕРІРєРё";
+                    const string InfoBtn = "РРЅРіСЂРµРґРёРµРЅС‚С‹ Рё С‚РµС…РЅРѕР»РѕРіРёСЏ";
 
-                    if (action == "????? Режим готовки")
+                    string action = await DisplayActionSheet(r.Title, "РћС‚РјРµРЅР°", null, CookBtn, InfoBtn);
+
+                    if (action == CookBtn)
                     {
                         var cookPage = new CookModePage(r, dish.Portion, _profile);
                         cookPage.CookingCompleted += async (portions) =>
@@ -466,22 +470,22 @@ namespace MealPlanner.App
                             var record = CookingHelper.Cook(r, portions, _profile.Pantry);
                             _profile.CookedHistory.Add(record);
                             await _storage.SaveProfileAsync(_profile);
-                            StatusLabel.Text = "?? Приготовлено " + portions.ToString("0.##") + " пор.";
+                            StatusLabel.Text = "РџСЂРёРіРѕС‚РѕРІР»РµРЅРѕ " + portions.ToString("0.##") + " РїРѕСЂ.";
                             RenderDay();
                         };
                         await Navigation.PushModalAsync(cookPage);
                     }
-                    else if (action == "?? Ингредиенты и технология")
+                    else if (action == InfoBtn)
                     {
                         string ings = r.Ingredients != null
                             ? string.Join("\n", r.Ingredients.Select(x =>
-                                "• " + IngredientNormalizer.DisplayName(x.ProductName) + " — " +
-                                (x.AmountGrams * dish.Portion).ToString("F0") + " г"))
-                            : "Ингредиенты не указаны";
+                                "вЂў " + IngredientNormalizer.DisplayName(x.ProductName) + " вЂ” " +
+                                (x.AmountGrams * dish.Portion).ToString("F0") + " Рі"))
+                            : "РРЅРіСЂРµРґРёРµРЅС‚С‹ РЅРµ СѓРєР°Р·Р°РЅС‹";
                         string tech = string.IsNullOrWhiteSpace(r.Instructions) ? "" : "\n\n" + r.Instructions;
                         string note = _profile.GetNote(r.Id);
-                        string notePart = string.IsNullOrEmpty(note) ? "" : "\n\n?? " + note;
-                        await DisplayAlert(r.Title, ings + tech + notePart, "Закрыть");
+                        string notePart = string.IsNullOrEmpty(note) ? "" : "\n\nР—Р°РјРµС‚РєР°: " + note;
+                        await DisplayAlert(r.Title, ings + tech + notePart, "Р—Р°РєСЂС‹С‚СЊ");
                     }
                 },
 
@@ -490,10 +494,10 @@ namespace MealPlanner.App
                     var meal = day.Meals[i];
                     var p = _prices.MealPrice(meal);
                     var lines = meal.Dishes.Where(x => x.Recipe != null)
-                        .Select(x => "• " + x.Recipe.Title + ": " + _prices.DishPrice(x).Text);
+                        .Select(x => "вЂў " + x.Recipe.Title + ": " + _prices.DishPrice(x).Text);
                     await DisplayAlert(meal.MealName,
                         p.Text + "\n\n" + string.Join("\n", lines) + "\n\n" + AppTexts.PricesSource,
-                        "Закрыть");
+                        "Р—Р°РєСЂС‹С‚СЊ");
                 },
 
                 ShowPortions = async (m, d) =>
@@ -504,7 +508,7 @@ namespace MealPlanner.App
                     {
                         var split = PortionSplitter.SplitMeal(meal, _profile);
                         var lines = new List<string>();
-                        lines.Add(meal.MealName + " · всего " + split.TotalCalories.ToString("F0") + " ккал");
+                        lines.Add(meal.MealName + " В· РІСЃРµРіРѕ " + split.TotalCalories.ToString("F0") + " РєРєР°Р»");
                         lines.Add("");
                         foreach (var mt in split.Members)
                         {
@@ -513,12 +517,12 @@ namespace MealPlanner.App
                             {
                                 var recipe = meal.Dishes[j].Recipe;
                                 if (recipe == null) continue;
-                                lines.Add("   • " + recipe.Title + " — " +
-                                    mt.Dishes[j].Portions.ToString("0.##") + " пор.");
+                                lines.Add("   вЂў " + recipe.Title + " вЂ” " +
+                                    mt.Dishes[j].Portions.ToString("0.##") + " РїРѕСЂ.");
                             }
                             lines.Add("");
                         }
-                        await DisplayAlert("Кому сколько", string.Join("\n", lines), "Закрыть");
+                        await DisplayAlert("РљРѕРјСѓ СЃРєРѕР»СЊРєРѕ", string.Join("\n", lines), "Р—Р°РєСЂС‹С‚СЊ");
                     }
                     else
                     {
@@ -533,12 +537,12 @@ namespace MealPlanner.App
                         double total = 0;
                         foreach (var p in parts) total += p.Portions;
                         lines.Add("");
-                        lines.Add("Готовить всего: " + total.ToString("0.##") + " порции");
+                        lines.Add("Р“РѕС‚РѕРІРёС‚СЊ РІСЃРµРіРѕ: " + total.ToString("0.##") + " РїРѕСЂС†РёРё");
 
                         if (dish.Recipe.Ingredients != null && dish.Recipe.Ingredients.Count > 0)
                         {
                             lines.Add("");
-                            lines.Add("Продукты на каждого:");
+                            lines.Add("РџСЂРѕРґСѓРєС‚С‹ РЅР° РєР°Р¶РґРѕРіРѕ:");
                             foreach (var ing in dish.Recipe.Ingredients)
                             {
                                 if (ing == null || string.IsNullOrWhiteSpace(ing.ProductName)) continue;
@@ -546,13 +550,13 @@ namespace MealPlanner.App
                                 foreach (var p in parts)
                                 {
                                     double g = ing.AmountGrams * p.Portions;
-                                    bits.Add(p.MemberName + " " + g.ToString("F0") + "г");
+                                    bits.Add(p.MemberName + " " + g.ToString("F0") + " Рі");
                                 }
-                                lines.Add("• " + IngredientNormalizer.DisplayName(ing.ProductName) +
+                                lines.Add("вЂў " + IngredientNormalizer.DisplayName(ing.ProductName) +
                                     ": " + string.Join(", ", bits));
                             }
                         }
-                        await DisplayAlert("Порции по людям", string.Join("\n", lines), "Закрыть");
+                        await DisplayAlert("РџРѕСЂС†РёРё РїРѕ Р»СЋРґСЏРј", string.Join("\n", lines), "Р—Р°РєСЂС‹С‚СЊ");
                     }
                 },
 
@@ -565,18 +569,19 @@ namespace MealPlanner.App
 
         private void OnPeriodChanged(object sender, EventArgs e)
         {
-            // выбор применяется по кнопке
         }
 
         private async void OnRebuildDayClicked(object sender, EventArgs e)
         {
             try
             {
-                _loading.Show("Пересобираю день...");
+                _loading.Show("РџРµСЂРµСЃРѕР±РёСЂР°СЋ РґРµРЅСЊ...");
                 await ClearCache();
 
+                await App.EnsureRecipesAsync();
                 var recipes = RecipeRepository.GetAll();
-                _plan = await Task.Run(() => _planner.BuildPlanFrom(_profile, DateTime.Today, 1, recipes));
+                var prof = _profile;
+                _plan = await Task.Run(() => _planner.BuildPlanFrom(prof, DateTime.Today, 1, recipes));
 
                 if (_profile.PlannedWeeks != null)
                     foreach (var pw in _profile.PlannedWeeks)
@@ -588,8 +593,8 @@ namespace MealPlanner.App
                 _currentDay = 0;
                 RenderDaysStrip();
                 RenderDay();
-                StatusLabel.Text = "? День пересобран";
-                await AutoRefreshPricesAsync();
+                StatusLabel.Text = "Р”РµРЅСЊ РїРµСЂРµСЃРѕР±СЂР°РЅ";
+                _ = AutoRefreshPricesAsync();
             }
             catch (Exception ex)
             {
@@ -598,21 +603,22 @@ namespace MealPlanner.App
             }
         }
 
-        // Замена блюда: авто или из списка
+        // Р—Р°РјРµРЅР° Р±Р»СЋРґР°: СЃСЂР°РІРЅРµРЅРёРµ РїРѕ РєРѕРЅСЃС‚Р°РЅС‚Р°Рј, Р° РЅРµ РїРѕ СЌРјРѕРґР·Рё
         private async Task ReplaceWithChoice(DayPlan day, int mealIndex, int dishIndex)
         {
             var dish = day.Meals[mealIndex].Dishes[dishIndex];
             if (dish.Recipe == null) return;
 
+            const string AutoBtn = "РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРё";
+            const string ListBtn = "Р’С‹Р±СЂР°С‚СЊ РёР· СЃРїРёСЃРєР°";
+
             string action = await DisplayActionSheet(
-                "Заменить «" + dish.Recipe.Title + "»",
-                "Отмена", null,
-                "?? Автоматически",
-                "?? Выбрать из списка");
+                "Р—Р°РјРµРЅРёС‚СЊ: " + dish.Recipe.Title,
+                "РћС‚РјРµРЅР°", null, AutoBtn, ListBtn);
 
-            if (action == null || action == "Отмена") return;
+            if (action == null || action == "РћС‚РјРµРЅР°") return;
 
-            if (action.StartsWith("??"))
+            if (action == AutoBtn)
             {
                 var oldDish = new MealDish { Recipe = dish.Recipe, Portion = dish.Portion };
                 bool ok = _planner.ReplaceDish(day, mealIndex, dishIndex, _profile, RecipeRepository.GetAll());
@@ -623,17 +629,17 @@ namespace MealPlanner.App
                 }
                 RenderDay();
 
-                bool keep = await DisplayAlert("Блюдо заменено",
-                    "Было: " + oldDish.Recipe.Title + "\nСтало: " +
+                bool keep = await DisplayAlert("Р‘Р»СЋРґРѕ Р·Р°РјРµРЅРµРЅРѕ",
+                    "Р‘С‹Р»Рѕ: " + oldDish.Recipe.Title + "\nРЎС‚Р°Р»Рѕ: " +
                     day.Meals[mealIndex].Dishes[dishIndex].Recipe.Title,
-                    "Оставить", "Вернуть прежнее");
+                    "РћСЃС‚Р°РІРёС‚СЊ", "Р’РµСЂРЅСѓС‚СЊ РїСЂРµР¶РЅРµРµ");
                 if (!keep)
                 {
                     day.Meals[mealIndex].Dishes[dishIndex] = oldDish;
                     RenderDay();
                 }
             }
-            else
+            else if (action == ListBtn)
             {
                 await DishPicker.PickAsync(this, day, mealIndex, dishIndex,
                     _profile, _planner, _storage, RenderDay);

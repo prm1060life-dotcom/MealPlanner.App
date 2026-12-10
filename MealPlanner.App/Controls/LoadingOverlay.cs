@@ -1,8 +1,8 @@
-﻿using MealPlanner.App.Services;
+﻿using System;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Graphics;
-using System;
+using MealPlanner.App.Services;
 
 namespace MealPlanner.App.Controls
 {
