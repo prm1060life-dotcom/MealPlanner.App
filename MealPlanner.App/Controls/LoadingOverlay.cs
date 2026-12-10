@@ -3,7 +3,6 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Graphics;
 using System;
-using static AndroidX.ConstraintLayout.Core.Dsl.OnSwipe;
 
 namespace MealPlanner.App.Controls
 {
@@ -18,8 +17,6 @@ namespace MealPlanner.App.Controls
         {
             BackgroundColor = Color.FromArgb("#88000000");
             IsVisible = false;
-
-            // ГЛАВНОЕ: НЕ перехватываем нажатия
             CascadeInputTransparent = true;
             InputTransparent = true;
 
@@ -71,17 +68,10 @@ namespace MealPlanner.App.Controls
             _spinner.IsRunning = true;
             IsVisible = true;
 
-            Diag.Log("overlay.Show: " + message);
-
-            // АВТОСКРЫТИЕ через 12 секунд
             int my = ++_token;
             Dispatcher.StartTimer(TimeSpan.FromSeconds(12), () =>
             {
-                if (IsVisible && _token == my)
-                {
-                    Diag.Log("overlay AUTO-HIDE (timeout)");
-                    Hide();
-                }
+                if (IsVisible && _token == my) Hide();
                 return false;
             });
         }
@@ -90,7 +80,6 @@ namespace MealPlanner.App.Controls
         {
             if (!IsVisible) return;
             _label.Text = message;
-            Diag.Log("overlay.Update: " + message);
         }
 
         public void Hide()
@@ -98,7 +87,6 @@ namespace MealPlanner.App.Controls
             _token++;
             _spinner.IsRunning = false;
             IsVisible = false;
-            Diag.Log("overlay.Hide");
         }
     }
 }

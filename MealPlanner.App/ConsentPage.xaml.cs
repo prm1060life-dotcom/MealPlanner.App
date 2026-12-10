@@ -1,6 +1,7 @@
 using System;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
+using System.Threading.Tasks;
 
 namespace MealPlanner.App
 {
@@ -14,19 +15,21 @@ namespace MealPlanner.App
             _storage = storage;
         }
 
-        private void OnAcceptClicked(object sender, EventArgs e)
+        private async void OnAcceptClicked(object sender, EventArgs e)
         {
             try
             {
                 Preferences.Default.Set("consent_given", true);
                 Preferences.Default.Set("consent_date", DateTime.Now.ToString("o"));
 
-                // СРАЗУ онбординг
+                // Даём UI отрисовать нажатие кнопки
+                await Task.Delay(50);
+
                 Application.Current.MainPage = new NavigationPage(new OnboardingPage(_storage));
             }
             catch (Exception ex)
             {
-                DisplayAlert("Ошибка", AppTexts.HumanError(ex), "OK");
+                await DisplayAlert("Ошибка", AppTexts.HumanError(ex), "OK");
             }
         }
 

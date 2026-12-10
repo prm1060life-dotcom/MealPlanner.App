@@ -16,15 +16,12 @@ namespace MealPlanner.App
         public App(ProfileStorage storage)
         {
             InitializeComponent();
-            Diag.Reset();
-            Diag.Log("App ctor");
             _storage = storage;
             ThemeHelper.SetTheme(ThemeHelper.GetSavedTheme());
 
             AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
             TaskScheduler.UnobservedTaskException += OnUnobservedTask;
 
-            // ПРОГРЕВ БАЗЫ В ФОНЕ — без Init, просто Warmup
             WarmupTask = Task.Run(() =>
             {
                 try
@@ -52,29 +49,7 @@ namespace MealPlanner.App
             else
                 startPage = new RootPage(_storage);
 
-            var window = new Window(startPage);
-            VerifyProfileAsync();
-            return window;
-        }
-
-        private async void VerifyProfileAsync()
-        {
-            try
-            {
-                if (!Preferences.Default.Get("consent_given", false)) return;
-                if (!Preferences.Default.Get("onboarding_done", false)) return;
-
-                var profile = await _storage.LoadProfileAsync();
-                if (profile != null && profile.Age > 0) return;
-
-                var nav = MainPage as NavigationPage;
-                if (nav != null && (nav.CurrentPage is ConsentPage || nav.CurrentPage is OnboardingPage))
-                    return;
-
-                if (MainPage is RootPage)
-                    MainPage = new NavigationPage(new OnboardingPage(_storage));
-            }
-            catch (Exception ex) { Diag.Log("VerifyProfile: " + ex.Message); }
+            return new Window(startPage);
         }
 
         public static async Task EnsureRecipesAsync()
