@@ -25,22 +25,14 @@ namespace MealPlanner.Data
             lock (_lock)
             {
                 if (_all != null) return _all;
-                _all = _store != null
-                    ? _store.GetAll()
-                    : RecipeGenerator.GenerateAll();
+                _all = _store != null ? _store.GetAll() : RecipeGenerator.GenerateAll();
                 return _all;
             }
         }
 
         public static void Warmup() { GetAll(); }
-
         public static Task WarmupAsync() { return Task.Run(() => GetAll()); }
-
         public static int Count() { return GetAll().Count; }
-
-        public static void InvalidateCache()
-        {
-            lock (_lock) { _all = null; }
-        }
+        public static void InvalidateCache() { lock (_lock) { _all = null; } }
     }
 }

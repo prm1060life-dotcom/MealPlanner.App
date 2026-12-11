@@ -15,6 +15,7 @@ namespace MealPlanner.App
         public static bool RecipesReady { get; private set; }
         public static Task WarmupTask { get; private set; }
 
+
         public App(ProfileStorage storage)
         {
             InitializeComponent();
