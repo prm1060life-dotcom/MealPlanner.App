@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using MealPlanner.Core;
@@ -13,7 +14,7 @@ namespace MealPlanner.Data
     {
         private static readonly HttpClient Http = CreateClient();
         private const string BaseUrl = "https://e-dostavka.by";
-        private const int TimeoutSeconds = 20;
+        private const int TimeoutSeconds = 15;
 
         private static HttpClient CreateClient()
         {
@@ -25,13 +26,13 @@ namespace MealPlanner.Data
             var client = new HttpClient(handler);
             client.Timeout = TimeSpan.FromSeconds(TimeoutSeconds);
             client.DefaultRequestHeaders.Add("User-Agent",
-                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-            client.DefaultRequestHeaders.Add("Accept", "application/json, text/plain, */*");
-            client.DefaultRequestHeaders.Add("Accept-Language", "ru-RU,ru;q=0.9");
+                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+            client.DefaultRequestHeaders.Add("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+            client.DefaultRequestHeaders.Add("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7");
             return client;
         }
 
-        // Категории сайта → наши идентификаторы
+        // Карта категорий сайта
         private static readonly Dictionary<string, string> CategoryMap =
             new Dictionary<string, string>
         {
@@ -57,84 +58,84 @@ namespace MealPlanner.Data
 
             try
             {
-                // Пробуем JSON API каталога
-                string url = BaseUrl + "/catalog/" + siteCategory + "/?format=json";
+                // Пробуем API каталога
+                string url = BaseUrl + "/catalog/" + siteCategory + "/";
                 var response = await Http.GetAsync(url);
                 if (!response.IsSuccessStatusCode) return result;
 
                 string body = await response.Content.ReadAsStringAsync();
                 if (string.IsNullOrWhiteSpace(body)) return result;
 
-                // Пытаемся разобрать как JSON
-                if (body.TrimStart().StartsWith("{") || body.TrimStart().StartsWith("["))
-                    ParseJson(body, category, result);
-                else
+                // 1. Пытаемся найти JSON внутри HTML (window.__INITIAL_STATE__ или data-products)
+                if (!TryParseJsonFromHtml(body, category, result))
+                {
+                    // 2. Если JSON нет — парсим HTML тегами
                     ParseHtml(body, category, result);
+                }
             }
             catch
             {
-                // сеть недоступна — возвращаем пустой список, кэш остаётся
+                // Сеть недоступна — возвращаем пустой список
             }
 
             return result;
         }
 
-        private void ParseJson(string json, string category, List<CachedProduct> result)
+        // Поиск JSON-блоков с товарами внутри HTML
+        private bool TryParseJsonFromHtml(string html, string category, List<CachedProduct> result)
         {
             try
             {
-                var token = JToken.Parse(json);
-                var items = FindItemsArray(token);
-                if (items == null) return;
+                // Ищем паттерны типа window.data = [...] или "products": [...]
+                // Часто сайты кладут данные в script type="application/json" или в переменную
 
-                foreach (var item in items)
+                // Вариант 1: ищем массив объектов с price
+                var matches = Regex.Matches(html, @"\{[^{}]*""price""[^{}]*\}", RegexOptions.Singleline);
+                if (matches.Count == 0) return false;
+
+                foreach (Match m in matches)
                 {
-                    var product = ExtractProduct(item, category);
-                    if (product != null) result.Add(product);
-                }
-            }
-            catch { }
-        }
+                    try
+                    {
+                        // Оборачиваем в скобки если это фрагмент
+                        string json = m.Value;
+                        if (!json.StartsWith("{")) json = "{" + json;
+                        if (!json.EndsWith("}")) json = json + "}";
 
-        private JArray FindItemsArray(JToken root)
-        {
-            if (root is JArray arr) return arr;
-
-            string[] paths = { "items", "products", "data", "results", "goods", "catalog" };
-            foreach (var p in paths)
-            {
-                var t = root[p];
-                if (t is JArray a) return a;
-                if (t != null)
-                {
-                    var nested = FindItemsArray(t);
-                    if (nested != null) return nested;
+                        // Иногда regex захватывает лишнее, пробуем распарсить
+                        var item = JObject.Parse(json);
+                        var product = ExtractProduct(item, category);
+                        if (product != null) result.Add(product);
+                    }
+                    catch { }
                 }
+
+                return result.Count > 0;
             }
-            return null;
+            catch { return false; }
         }
 
         private CachedProduct ExtractProduct(JToken item, string category)
         {
             try
             {
-                string name = FirstString(item, "name", "title", "productName", "full_name");
+                string name = FirstString(item, "name", "title", "productName", "full_name", "header");
                 if (string.IsNullOrWhiteSpace(name)) return null;
 
-                decimal price = FirstDecimal(item, "price", "current_price", "price_current", "cost");
+                // Цена может быть числом или строкой "12.50"
+                decimal price = FirstDecimal(item, "price", "current_price", "price_current", "cost", "value");
                 if (price <= 0) return null;
 
-                double weight = FirstDouble(item, "weight", "weight_grams", "quantity", "amount");
-                string unit = FirstString(item, "unit", "measure", "unit_name");
+                double weight = FirstDouble(item, "weight", "weight_grams", "quantity", "amount", "volume");
+                string unit = FirstString(item, "unit", "measure", "unit_name", "ed_izm");
 
-                // Если вес не указан — определяем из названия или единицы
                 if (weight <= 0)
                     weight = GuessWeight(name, unit, price);
 
                 if (weight <= 0) return null;
 
                 decimal perKg = Math.Round(price / (decimal)(weight / 1000.0), 2);
-                if (perKg <= 0 || perKg > 500) return null;   // фильтр аномалий
+                if (perKg <= 0 || perKg > 500) return null;
 
                 return new CachedProduct
                 {
@@ -154,57 +155,64 @@ namespace MealPlanner.Data
 
         private void ParseHtml(string html, string category, List<CachedProduct> result)
         {
-            // Простой разбор карточек товаров без HTML-парсера
             try
             {
-                int pos = 0;
-                while (pos < html.Length)
+                // Универсальный парсер карточек товаров
+                // Ищем блоки с ценой и названием рядом
+
+                // Паттерн для цены: > 12.50 < или > 12,50 <
+                var priceRegex = new Regex(@">\s*(\d{1,4})[.,](\d{2})\s*<", RegexOptions.Compiled);
+                var matches = priceRegex.Matches(html);
+
+                foreach (Match m in matches)
                 {
-                    int nameStart = html.IndexOf("product__title", pos, StringComparison.OrdinalIgnoreCase);
-                    if (nameStart < 0) break;
+                    int pos = m.Index;
 
-                    int nameOpen = html.IndexOf('>', nameStart);
-                    if (nameOpen < 0) break;
-                    int nameClose = html.IndexOf('<', nameOpen + 1);
-                    if (nameClose < 0) break;
+                    // Ищем название назад от цены (в пределах 1000 символов)
+                    int searchStart = Math.Max(0, pos - 1000);
+                    string chunk = html.Substring(searchStart, pos - searchStart);
 
-                    string name = System.Net.WebUtility.HtmlDecode(
-                        html.Substring(nameOpen + 1, nameClose - nameOpen - 1)).Trim();
-
-                    int priceStart = html.IndexOf("product__price", nameClose, StringComparison.OrdinalIgnoreCase);
-                    if (priceStart < 0 || priceStart - nameClose > 2000) { pos = nameClose; continue; }
-
-                    int priceOpen = html.IndexOf('>', priceStart);
-                    if (priceOpen < 0) break;
-                    int priceClose = html.IndexOf('<', priceOpen + 1);
-                    if (priceClose < 0) break;
-
-                    string priceText = html.Substring(priceOpen + 1, priceClose - priceOpen - 1);
-                    decimal price = ParsePriceText(priceText);
-
-                    if (!string.IsNullOrWhiteSpace(name) && price > 0)
+                    // Ищем alt="..." или title="..." или текст внутри тега
+                    var nameMatch = Regex.Match(chunk, @"(?:alt|title)\s*=\s*""([^""]+)""", RegexOptions.RightToLeft);
+                    if (!nameMatch.Success)
                     {
+                        // Или просто текст между > и <
+                        nameMatch = Regex.Match(chunk, @">\s*([^<]{5,60})\s*<", RegexOptions.RightToLeft);
+                    }
+
+                    if (nameMatch.Success)
+                    {
+                        string name = System.Net.WebUtility.HtmlDecode(nameMatch.Groups[1].Value).Trim();
+                        // Очистка от мусора
+                        if (name.Contains("<") || name.Length < 3) continue;
+
+                        decimal price;
+                        string priceStr = m.Groups[1].Value + "." + m.Groups[2].Value;
+                        if (!decimal.TryParse(priceStr, NumberStyles.Any, CultureInfo.InvariantCulture, out price)) continue;
+
                         double weight = GuessWeight(name, "", price);
                         if (weight > 0)
                         {
                             decimal perKg = Math.Round(price / (decimal)(weight / 1000.0), 2);
                             if (perKg > 0 && perKg <= 500)
                             {
-                                result.Add(new CachedProduct
+                                // Дедупликация по имени в рамках одного запроса
+                                if (!result.Any(p => p.Name == name))
                                 {
-                                    Name = name,
-                                    Canonical = IngredientNormalizer.Normalize(name),
-                                    Category = category,
-                                    Price = price,
-                                    PricePerKg = perKg,
-                                    WeightGrams = weight,
-                                    UpdatedAt = DateTime.Now
-                                });
+                                    result.Add(new CachedProduct
+                                    {
+                                        Name = name,
+                                        Canonical = IngredientNormalizer.Normalize(name),
+                                        Category = category,
+                                        Price = price,
+                                        PricePerKg = perKg,
+                                        WeightGrams = weight,
+                                        UpdatedAt = DateTime.Now
+                                    });
+                                }
                             }
                         }
                     }
-
-                    pos = priceClose;
                 }
             }
             catch { }
@@ -225,13 +233,11 @@ namespace MealPlanner.Data
             return v;
         }
 
-        // Определяем вес из названия товара
         private double GuessWeight(string name, string unit, decimal price)
         {
             if (string.IsNullOrWhiteSpace(name)) return 0;
             string low = name.ToLower();
 
-            // ищем явное указание веса: "1 кг", "500 г", "0.5 л", "10 шт"
             var patterns = new[]
             {
                 new { Suffix = "кг", Mult = 1000.0 },
@@ -250,7 +256,6 @@ namespace MealPlanner.Data
                 int idx = low.LastIndexOf(pat.Suffix);
                 if (idx <= 0) continue;
 
-                // берём число перед суффиксом
                 int end = idx;
                 while (end > 0 && (low[end - 1] == ' ' || low[end - 1] == '\u00A0')) end--;
                 int start = end;
@@ -267,74 +272,32 @@ namespace MealPlanner.Data
                 }
             }
 
-            // штучные товары
             if (low.Contains("шт") || low.Contains("яйц"))
             {
-                if (low.Contains("яйц")) return 500;   // десяток ≈ 500 г
+                if (low.Contains("яйц")) return 500;
                 return 100;
             }
 
-            // типовые фасовки по категории продукта
             string canon = IngredientNormalizer.Normalize(name);
             switch (canon)
             {
-                case "молоко":
-                case "кефир":
-                case "йогурт":
-                    return 1000;
-                case "сметана":
-                    return 400;
-                case "творог":
-                    return 200;
-                case "сыр":
-                    return 200;
-                case "масло сливочное":
-                    return 180;
-                case "сливки":
-                    return 500;
-                case "яйца":
-                    return 500;
-                case "мука":
-                case "сахар":
-                case "гречка":
-                case "рис":
-                case "макароны":
-                case "овсяные хлопья":
-                    return 1000;
-                case "масло подсолнечное":
-                case "масло оливковое":
-                    return 1000;
-                case "хлеб":
-                    return 400;
-                case "куриное филе":
-                case "говядина":
-                case "свинина":
-                case "фарш":
-                case "рыба":
-                    return 1000;   // цена обычно за кг
-                case "картофель":
-                case "морковь":
-                case "лук":
-                case "капуста":
-                case "свекла":
-                case "тыква":
-                    return 1000;
-                case "помидор":
-                case "огурец":
-                case "перец":
-                case "грибы":
-                    return 1000;
-                case "яблоко":
-                case "банан":
-                case "груша":
-                case "апельсин":
-                    return 1000;
-                case "томатная паста":
-                    return 500;
-                case "соль":
-                    return 1000;
+                case "молоко": case "кефир": case "йогурт": return 1000;
+                case "сметана": return 400;
+                case "творог": return 200;
+                case "сыр": return 200;
+                case "масло сливочное": return 180;
+                case "сливки": return 500;
+                case "яйца": return 500;
+                case "мука": case "сахар": case "гречка": case "рис": case "макароны": case "овсяные хлопья": return 1000;
+                case "масло подсолнечное": case "масло оливковое": return 1000;
+                case "хлеб": return 400;
+                case "куриное филе": case "говядина": case "свинина": case "фарш": case "рыба": return 1000;
+                case "картофель": case "морковь": case "лук": case "капуста": case "свекла": case "тыква": return 1000;
+                case "помидор": case "огурец": case "перец": case "грибы": return 1000;
+                case "яблоко": case "банан": case "груша": case "апельсин": return 1000;
+                case "томатная паста": return 500;
+                case "соль": return 1000;
                 default:
-                    // если цена похожа на цену за кг — считаем что 1 кг
                     if (price > 0 && price < 100) return 1000;
                     return 0;
             }
