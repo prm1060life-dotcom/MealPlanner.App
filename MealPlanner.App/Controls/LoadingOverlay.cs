@@ -2,7 +2,7 @@
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Graphics;
-using MealPlanner.App.Services;
+using MealPlanner.App.Services; // ВАЖНО: для ThemeHelper
 
 namespace MealPlanner.App.Controls
 {
@@ -15,8 +15,13 @@ namespace MealPlanner.App.Controls
 
         public LoadingOverlay()
         {
+            // Полупрозрачный фон
             BackgroundColor = Color.FromArgb("#88000000");
+
+            // Скрыт по умолчанию
             IsVisible = false;
+
+            // НЕ блокирует нажатия (прозрачен для ввода)
             CascadeInputTransparent = true;
             InputTransparent = true;
 
@@ -33,6 +38,7 @@ namespace MealPlanner.App.Controls
             {
                 Text = "Загрузка...",
                 FontSize = 14,
+                TextColor = ThemeHelper.Text,
                 HorizontalOptions = LayoutOptions.Center,
                 HorizontalTextAlignment = TextAlignment.Center
             };
@@ -63,11 +69,10 @@ namespace MealPlanner.App.Controls
         public void Show(string message)
         {
             _label.Text = string.IsNullOrEmpty(message) ? "Загрузка..." : message;
-            _label.TextColor = ThemeHelper.Text;
-            _card.BackgroundColor = ThemeHelper.Surface;
             _spinner.IsRunning = true;
             IsVisible = true;
 
+            // Автоскрытие через 12 секунд (защита от зависания)
             int my = ++_token;
             Dispatcher.StartTimer(TimeSpan.FromSeconds(12), () =>
             {
