@@ -144,12 +144,11 @@ namespace MealPlanner.Services
             _lastAttempt = DateTime.Now;
             try
             {
-                if (progress != null) progress.Report("Цены берутся из локальной базы...");
+                if (progress != null) progress.Report("Цены из локальной базы...");
 
-                // Сетевые запросы удалены — используем только локальную БД
                 if (_cache != null && _cache.Count() > 0)
                 {
-                    if (progress != null) progress.Report("Цены загружены из базы: " + _cache.Count() + " товаров");
+                    if (progress != null) progress.Report("Товаров в базе: " + _cache.Count());
                     return true;
                 }
 
