@@ -277,9 +277,11 @@ namespace MealPlanner.Services
         {
             if (_cache == null || string.IsNullOrEmpty(canonical)) return null;
 
+            // 1. Прямое попадание по канону
             var direct = _cache.FindByCanonical(canonical);
-            if (direct != null) return direct;
+            if (direct != null && !IsJunkProduct(direct.Name, canonical)) return direct;
 
+            // 2. Получаем все товары и фильтруем
             var all = _cache.GetAll();
             if (all == null || all.Count == 0) return null;
 
@@ -290,6 +292,9 @@ namespace MealPlanner.Services
             foreach (var p in all)
             {
                 if (p == null || string.IsNullOrWhiteSpace(p.Name)) continue;
+
+                // === ЖЁСТКИЙ ФИЛЬТР: пропускаем мусор ===
+                if (IsJunkProduct(p.Name, canonical)) continue;
 
                 bool matches = false;
                 foreach (var term in terms)
@@ -311,6 +316,92 @@ namespace MealPlanner.Services
             }
 
             return best;
+        }
+
+        // === НОВЫЙ МЕТОД: проверка на мусорные товары ===
+        private bool IsJunkProduct(string productName, string canonical)
+        {
+            if (string.IsNullOrWhiteSpace(productName)) return true;
+
+            string name = productName.ToLower();
+            string canon = canonical.ToLower();
+
+            // Если название слишком длинное относительно канона — скорее всего составной продукт
+            if (name.Length > canon.Length + 25) return true;
+
+            // === ЧЁРНЫЙ СПИСОК СЛОВ ===
+            // Детское питание
+            string[] babyFood = {
+        "пюре", "детск", "малыш", "агуша", "фрутоняня",
+        "бабушкино лукошко", "маленькое счастье", "тема",
+        "педиашур", "нутрилон", "нан", "симилак", "хипп",
+        "гербер", "семпер", "бebi", "baby", "kids"
+    };
+            foreach (var w in babyFood)
+                if (name.Contains(w)) return true;
+
+            // Полуфабрикаты и готовые блюда
+            string[] processed = {
+        "ролтон", "доширак", "биг ланч", "горячий стакан",
+        "фаршмак", "паштет", "паста", "соус", "кетчуп", "майонез",
+        "приправ", "специи", "смесь для", "полуфабрикат",
+        "замороженн", "консерв", "копчен", "вялен", "сушен", "маринован",
+        "готовый", "быстрого приготовления"
+    };
+            foreach (var w in processed)
+                if (name.Contains(w)) return true;
+
+            // Напитки (если ищем не напиток)
+            if (canon != "чай" && canon != "кофе" && canon != "сок")
+            {
+                string[] drinks = { "чай", "кофе", "напиток", "нектар", "морс", "квас" };
+                foreach (var w in drinks)
+                    if (name.Contains(w)) return true;
+            }
+
+            // Специфические исключения для конкретных продуктов
+            switch (canon)
+            {
+                case "капуста":
+                    if (name.Contains("цветн") && name.Contains("пюре")) return true;
+                    break;
+                case "морковь":
+                    if (name.Contains("пюре")) return true;
+                    break;
+                case "лимон":
+                    if (name.Contains("чай") || name.Contains("напиток")) return true;
+                    break;
+                case "яблоко":
+                    if (name.Contains("пюре") || name.Contains("сок") || name.Contains("чипсы")) return true;
+                    break;
+                case "ягоды":
+                    if (name.Contains("пюре") || name.Contains("варенье") || name.Contains("джем")) return true;
+                    break;
+                case "кефир":
+                    if (name.Contains("детск") || name.Contains("био") && name.Contains("дет")) return true;
+                    break;
+                case "молоко":
+                    if (name.Contains("детск") || name.Contains("сгущен") || name.Contains("кокос") || name.Contains("миндальн")) return true;
+                    break;
+                case "творог":
+                    if (name.Contains("пюре") || name.Contains("сырок") && name.Contains("глазир")) return true;
+                    break;
+                case "говядина":
+                    if (name.Contains("лапш") || name.Contains("ролтон") || name.Contains("тушенка")) return true;
+                    break;
+                case "куриное филе":
+                case "филе куриное":
+                    if (name.Contains("приправ") || name.Contains("специи") || name.Contains("бульон")) return true;
+                    break;
+                case "рыба":
+                    if (name.Contains("паст") || name.Contains("паштет") || name.Contains("консерв")) return true;
+                    break;
+                case "фарш":
+                    if (name.Contains("фаршмак") || name.Contains("паштет")) return true;
+                    break;
+            }
+
+            return false;
         }
 
         private double ScoreProduct(string canonical, CachedProduct p)
