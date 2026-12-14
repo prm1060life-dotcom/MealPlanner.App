@@ -64,7 +64,7 @@
     <!-- ВЕРСИИ СОВПАДАЮТ с Core и Data -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.10" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.11" />
     <!-- bundle_green НЕ нужен: sqlite-net-pcl 1.11.285 тянет SQLitePCLRaw 3.x сам -->
   </ItemGroup>
 
