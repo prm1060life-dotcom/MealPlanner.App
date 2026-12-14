@@ -10,5 +10,7 @@ namespace MealPlanner.App
                               ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
     public class MainActivity : MauiAppCompatActivity
     {
+        // Флаг для открытия кладовки из уведомления
+        public static bool OpenPantryRequested { get; set; }
     }
 }
