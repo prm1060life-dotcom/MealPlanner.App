@@ -128,8 +128,6 @@ namespace MealPlanner.App
                 _cache = new ProductCache(pricesDbPath);
                 _prices = new PriceService(_cache);
 
-                // ... остальной код без изменений
-
                 _profile = await _storage.LoadProfileAsync();
                 if (_profile == null || _profile.Age <= 0)
                 {
