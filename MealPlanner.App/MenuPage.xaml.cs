@@ -102,7 +102,19 @@ namespace MealPlanner.App
             {
                 _loading.Show("Загружаю профиль...");
 
-                _cache = new ProductCache(System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db"));
+                string pricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
+
+                // === ДИАГНОСТИКА ===
+                bool dbExists = System.IO.File.Exists(pricesDbPath);
+                long dbSize = dbExists ? new System.IO.FileInfo(pricesDbPath).Length : 0;
+
+                _cache = new ProductCache(pricesDbPath);
+                int productCount = _cache.Count();
+
+                StatusLabel.Text = $"DB: {(dbExists ? "есть" : "НЕТ")} | Размер: {dbSize} байт | Товаров: {productCount}";
+                await Task.Delay(3000); // Показать диагностику 3 секунды
+                                        // === КОНЕЦ ДИАГНОСТИКИ ===
+
                 _prices = new PriceService(_cache);
 
                 _profile = await _storage.LoadProfileAsync();
@@ -152,7 +164,7 @@ namespace MealPlanner.App
                 _currentDay = 0;
                 RenderDaysStrip();
                 RenderDay();
-                PriceStatusLabel.Text = _prices.StatusText;
+                PriceStatusLabel.Text = _prices.StatusText + " | Товаров: " + productCount;
 
                 _ = AutoRefreshPricesAsync();
             }
