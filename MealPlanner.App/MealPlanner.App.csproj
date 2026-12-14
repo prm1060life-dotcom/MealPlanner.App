@@ -93,4 +93,9 @@
   <ItemGroup>
     <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup>
+    <MauiAsset Update="Resources\Raw\prices.db">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </MauiAsset>
+  </ItemGroup>
 </Project>

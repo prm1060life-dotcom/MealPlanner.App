@@ -38,7 +38,6 @@ namespace MealPlanner.Data
         public static List<Recipe> GetAll()
         {
             var L = new List<Recipe>();
-            Recipe r;
 
             // ========== КАШИ И ЗАВТРАКИ (1-15) ==========
             L.Add(R(1, "Овсяная каша с бананом",

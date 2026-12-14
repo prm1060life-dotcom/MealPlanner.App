@@ -7,7 +7,6 @@ using MealPlanner.Data;
 
 namespace MealPlanner.Services
 {
-    // Результат расчёта стоимости
     public class PriceInfo
     {
         public decimal Cost { get; set; }
@@ -39,14 +38,12 @@ namespace MealPlanner.Services
     public class PriceService
     {
         private readonly ProductCache _cache;
-        private readonly EdostavkaApiClient _api;
         private DateTime _lastAttempt = DateTime.MinValue;
         private const int RefreshIntervalHours = 12;
 
         public PriceService(ProductCache cache)
         {
             _cache = cache;
-            _api = new EdostavkaApiClient();
         }
 
         public bool HasPrices
@@ -64,8 +61,6 @@ namespace MealPlanner.Services
                 return "Цены от " + RussianDates.TimeAgo(last.Value);
             }
         }
-
-        // === СБОР ИНГРЕДИЕНТОВ ===
 
         public List<string> IngredientsOf(DayPlan day)
         {
@@ -117,18 +112,14 @@ namespace MealPlanner.Services
             return set.ToList();
         }
 
-        // === ОБНОВЛЕНИЕ ЦЕН ===
-
         public async Task<bool> AutoRefreshAsync(List<string> ingredients, IProgress<string> progress)
         {
             if (ingredients == null || ingredients.Count == 0) return false;
 
-            // Проверяем нужно ли обновление
             var last = _cache != null ? _cache.LastUpdate() : null;
             bool stale = !last.HasValue ||
                          (DateTime.Now - last.Value).TotalHours >= RefreshIntervalHours;
 
-            // Есть ли недостающие ингредиенты
             bool missing = false;
             foreach (var ing in ingredients)
             {
@@ -137,7 +128,6 @@ namespace MealPlanner.Services
 
             if (!stale && !missing) return false;
 
-            // Не чаще раза в 5 минут при неудачах
             if ((DateTime.Now - _lastAttempt).TotalMinutes < 5 && !missing) return false;
 
             return await RefreshPricesFor(ingredients, progress);
@@ -154,35 +144,12 @@ namespace MealPlanner.Services
             _lastAttempt = DateTime.Now;
             try
             {
-                if (progress != null) progress.Report("Загружаю цены продуктов...");
+                if (progress != null) progress.Report("Цены берутся из локальной базы...");
 
-                var categories = MapToCategories(ingredients);
-                int total = 0;
-                int done = 0;
-
-                foreach (var cat in categories)
+                // Сетевые запросы удалены — используем только локальную БД
+                if (_cache != null && _cache.Count() > 0)
                 {
-                    done++;
-                    if (progress != null)
-                        progress.Report("Обновляю цены: " + done + "/" + categories.Count + " · " + total + " товаров");
-
-                    try
-                    {
-                        var products = await _api.GetProductsAsync(cat);
-                        if (products != null && products.Count > 0)
-                        {
-                            if (_cache != null) _cache.SaveProducts(products);
-                            total += products.Count;
-                        }
-                    }
-                    catch { /* одна категория упала — идём дальше */ }
-
-                    await Task.Delay(300);   // не долбим сервер
-                }
-
-                if (total > 0)
-                {
-                    if (progress != null) progress.Report("Цены обновлены: " + total + " товаров");
+                    if (progress != null) progress.Report("Цены загружены из базы: " + _cache.Count() + " товаров");
                     return true;
                 }
 
@@ -196,7 +163,6 @@ namespace MealPlanner.Services
             }
         }
 
-        // Какие категории запрашивать под наши ингредиенты
         private List<string> MapToCategories(List<string> ingredients)
         {
             var cats = new HashSet<string>();
@@ -206,7 +172,6 @@ namespace MealPlanner.Services
                 if (!string.IsNullOrEmpty(c)) cats.Add(c);
             }
 
-            // Базовый набор если ничего не определилось
             if (cats.Count == 0)
             {
                 cats.Add("ovoshchi-frukty");
@@ -309,18 +274,13 @@ namespace MealPlanner.Services
             }
         }
 
-        // === ПОИСК ЦЕНЫ ПРОДУКТА ===
-
-        // Найти лучший товар под ингредиент с защитой от ложных совпадений
         private CachedProduct FindProduct(string canonical)
         {
             if (_cache == null || string.IsNullOrEmpty(canonical)) return null;
 
-            // 1. Прямое попадание по канону
             var direct = _cache.FindByCanonical(canonical);
             if (direct != null) return direct;
 
-            // 2. Получаем все товары и фильтруем через MatchesQuery
             var all = _cache.GetAll();
             if (all == null || all.Count == 0) return null;
 
@@ -332,7 +292,6 @@ namespace MealPlanner.Services
             {
                 if (p == null || string.IsNullOrWhiteSpace(p.Name)) continue;
 
-                // ГЛАВНОЕ: строгая проверка соответствия
                 bool matches = false;
                 foreach (var term in terms)
                 {
@@ -344,7 +303,6 @@ namespace MealPlanner.Services
                 }
                 if (!matches) continue;
 
-                // Оценка: чем ближе название к канону и чем дешевле — тем лучше
                 double score = ScoreProduct(canonical, p);
                 if (score < bestScore)
                 {
@@ -361,36 +319,28 @@ namespace MealPlanner.Services
             string name = p.Name.ToLower();
             double score = 0;
 
-            // Точное совпадение — идеально
             if (name == canonical) score -= 100;
-            // Начинается с канона — очень хорошо
             else if (name.StartsWith(canonical)) score -= 60;
-            // Канон отдельным словом — хорошо
             else if (name.Contains(" " + canonical + " ") || name.EndsWith(" " + canonical))
                 score -= 40;
-            // Просто содержит — приемлемо
             else if (name.Contains(canonical)) score -= 20;
 
-            // Штраф за длинное название (обычно это составной продукт)
             score += name.Length * 0.3;
 
-            // Штраф за слова-признаки переработки
             string[] processed = { "готов", "полуфабрикат", "замороженн", "консерв",
                                    "копчен", "вялен", "сушен", "маринован" };
             foreach (var w in processed)
                 if (name.Contains(w)) score += 15;
 
-            // Предпочитаем адекватную цену за кг (не деликатесы)
             if (p.PricePerKg > 0)
             {
-                if (p.PricePerKg > 60) score += 25;      // дорого — вероятно не то
-                else if (p.PricePerKg < 1) score += 30;  // подозрительно дешево
+                if (p.PricePerKg > 60) score += 25;
+                else if (p.PricePerKg < 1) score += 30;
             }
 
             return score;
         }
 
-        // Цена ингредиента за нужное количество грамм
         private decimal IngredientCost(string productName, double grams, out bool found)
         {
             found = false;
@@ -401,15 +351,12 @@ namespace MealPlanner.Services
             if (product == null) return 0;
 
             found = true;
-            // Используем цену СО СКИДКОЙ если есть
             decimal effectivePerKg = product.EffectivePricePerKg;
             if (effectivePerKg <= 0) effectivePerKg = product.PricePerKg;
 
             decimal cost = (decimal)(grams / 1000.0) * effectivePerKg;
             return Math.Round(cost, 4);
         }
-
-        // === РАСЧЁТ СТОИМОСТИ ===
 
         public PriceInfo DishPrice(MealDish dish)
         {
@@ -503,7 +450,6 @@ namespace MealPlanner.Services
                 missing += dp.MissingCount;
             }
 
-            // Если дней меньше запрошенного — экстраполируем
             if (count > 0 && count < days)
             {
                 decimal perDay = total / count;
@@ -516,7 +462,6 @@ namespace MealPlanner.Services
             return info;
         }
 
-        // Детализация по ингредиентам блюда — для диалога стоимости
         public List<string> DishPriceDetails(MealDish dish)
         {
             var lines = new List<string>();
@@ -554,7 +499,6 @@ namespace MealPlanner.Services
             return lines;
         }
 
-        // Диагностика: какие ингредиенты без цен
         public List<string> MissingIngredients(List<DayPlan> plan, int days)
         {
             var missing = new List<string>();
