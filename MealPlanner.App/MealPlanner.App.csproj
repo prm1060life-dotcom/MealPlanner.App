@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <MauiXamlInflator>SourceGen</MauiXamlInflator>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
 
     <TargetFrameworks>net10.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
@@ -21,9 +22,6 @@
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <TargetPlatformVersion>36</TargetPlatformVersion>
 
-    <!-- App Bundle для Play Store -->
-    <AndroidPackageFormat>aab</AndroidPackageFormat>
-    <AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
 
     <!-- Оптимизация релиза -->
     <PublishTrimmed>false</PublishTrimmed>
