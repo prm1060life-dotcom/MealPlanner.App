@@ -53,12 +53,23 @@ namespace MealPlanner.Data
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
 
+                // Если файл существует но пустой — удаляем
+                if (File.Exists(_dbPath))
+                {
+                    var fi = new FileInfo(_dbPath);
+                    if (fi.Length == 0)
+                    {
+                        try { File.Delete(_dbPath); } catch { }
+                    }
+                }
+
                 _db = new SQLiteConnection(_dbPath);
                 _db.CreateTable<ProductRow>();
                 _db.CreateTable<MetaRow>();
             }
-            catch
+            catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine("ProductCache.Init failed: " + ex);
                 _db = null;
             }
         }
