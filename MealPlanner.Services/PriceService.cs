@@ -316,26 +316,51 @@ namespace MealPlanner.Services
         private double ScoreProduct(string canonical, CachedProduct p)
         {
             string name = p.Name.ToLower();
+            string canonLower = canonical.ToLower();
             double score = 0;
 
-            if (name == canonical) score -= 100;
-            else if (name.StartsWith(canonical)) score -= 60;
-            else if (name.Contains(" " + canonical + " ") || name.EndsWith(" " + canonical))
-                score -= 40;
-            else if (name.Contains(canonical)) score -= 20;
+            // Точное совпадение — идеально
+            if (name == canonLower) score -= 1000;
+            // Название начинается с канона — очень хорошо
+            else if (name.StartsWith(canonLower + " ")) score -= 500;
+            else if (name.StartsWith(canonLower)) score -= 400;
+            // Канон отдельным словом
+            else if (name.Contains(" " + canonLower + " ")) score -= 300;
+            else if (name.EndsWith(" " + canonLower)) score -= 250;
+            // Просто содержит — слабее
+            else if (name.Contains(canonLower)) score -= 100;
 
-            score += name.Length * 0.3;
+            // === ШТРАФЫ ЗА НЕРелевантные ТОВАРЫ ===
 
+            // Детское питание / пюре — высокий штраф
+            string[] babyFood = { "пюре", "детск", "малыш", "агуша", "фрутоняня",
+                          "бабушкино лукошко", "маленькое счастье" };
+            foreach (var w in babyFood)
+                if (name.Contains(w)) score += 500;
+
+            // Готовые блюда / полуфабрикаты
             string[] processed = { "готов", "полуфабрикат", "замороженн", "консерв",
-                                   "копчен", "вялен", "сушен", "маринован" };
+                           "копчен", "вялен", "сушен", "маринован", "кетчуп",
+                           "соус", "майонез", "приправа" };
             foreach (var w in processed)
-                if (name.Contains(w)) score += 15;
+                if (name.Contains(w)) score += 200;
 
+            // Составные продукты (содержат "из", "с", "и" — вероятно смесь)
+            if (name.Contains(" из ") || name.Contains(" с ") && name.Length > canonLower.Length + 10)
+                score += 150;
+
+            // Штраф за длинное название (простые продукты имеют короткие названия)
+            score += Math.Max(0, name.Length - canonLower.Length) * 2;
+
+            // Предпочитаем адекватную цену за кг
             if (p.PricePerKg > 0)
             {
-                if (p.PricePerKg > 60) score += 25;
-                else if (p.PricePerKg < 1) score += 30;
+                if (p.PricePerKg > 100m) score += 100;      // слишком дорого
+                else if (p.PricePerKg < 0.5m) score += 100;  // подозрительно дешево
             }
+
+            // Бонус за короткое название (ближе к простому продукту)
+            if (name.Length <= canonLower.Length + 5) score -= 50;
 
             return score;
         }
