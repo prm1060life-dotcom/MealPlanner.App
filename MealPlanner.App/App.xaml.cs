@@ -14,6 +14,8 @@ namespace MealPlanner.App
 
         public static bool RecipesReady { get; private set; }
         public static Task WarmupTask { get; private set; }
+        public static string PricesDbPath { get; private set; }
+        public static bool PricesDbReady { get; private set; }
 
         public App(ProfileStorage storage)
         {
@@ -28,32 +30,59 @@ namespace MealPlanner.App
             {
                 try
                 {
+                    // === recipes.db ===
                     string dbPath = System.IO.Path.Combine(
                         FileSystem.AppDataDirectory, "recipes.db");
 
                     int saved = Preferences.Default.Get("recipes_db_version", 0);
                     if (saved < DbVersion && System.IO.File.Exists(dbPath))
-                        System.IO.File.Delete(dbPath);
+                    {
+                        try { System.IO.File.Delete(dbPath); } catch { }
+                    }
 
                     if (!System.IO.File.Exists(dbPath))
                     {
-                        using (var src = await FileSystem.OpenAppPackageFileAsync("recipes.db"))
-                        using (var dst = System.IO.File.Create(dbPath))
-                            await src.CopyToAsync(dst);
-                        Preferences.Default.Set("recipes_db_version", DbVersion);
+                        try
+                        {
+                            using (var src = await FileSystem.OpenAppPackageFileAsync("recipes.db"))
+                            using (var dst = System.IO.File.Create(dbPath))
+                                await src.CopyToAsync(dst);
+                            Preferences.Default.Set("recipes_db_version", DbVersion);
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine("recipes.db copy failed: " + ex);
+                        }
                     }
 
-                    RecipeDatabase.Init(dbPath);
-                    RecipeDatabase.Warmup();
-                    RecipesReady = true;
-
-                    // Копирование prices.db из ресурсов
-                    string pricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
-                    if (!System.IO.File.Exists(pricesDbPath))
+                    if (System.IO.File.Exists(dbPath))
                     {
-                        using (var src = await FileSystem.OpenAppPackageFileAsync("prices.db"))
-                        using (var dst = System.IO.File.Create(pricesDbPath))
-                            await src.CopyToAsync(dst);
+                        RecipeDatabase.Init(dbPath);
+                        RecipeDatabase.Warmup();
+                        RecipesReady = true;
+                    }
+
+                    // === prices.db ===
+                    PricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
+
+                    if (!System.IO.File.Exists(PricesDbPath))
+                    {
+                        try
+                        {
+                            using (var src = await FileSystem.OpenAppPackageFileAsync("prices.db"))
+                            using (var dst = System.IO.File.Create(PricesDbPath))
+                                await src.CopyToAsync(dst);
+                            PricesDbReady = true;
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine("prices.db copy failed: " + ex);
+                            PricesDbReady = false;
+                        }
+                    }
+                    else
+                    {
+                        PricesDbReady = true;
                     }
                 }
                 catch (Exception ex)
@@ -92,6 +121,15 @@ namespace MealPlanner.App
                 {
                     try { RecipeDatabase.Warmup(); RecipesReady = true; } catch { }
                 });
+            }
+        }
+
+        public static async Task EnsurePricesAsync()
+        {
+            if (PricesDbReady) return;
+            if (WarmupTask != null)
+            {
+                try { await WarmupTask; } catch { }
             }
         }
 

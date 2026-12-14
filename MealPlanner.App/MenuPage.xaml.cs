@@ -102,19 +102,28 @@ namespace MealPlanner.App
             {
                 _loading.Show("Загружаю профиль...");
 
-                string pricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
+                // Ждём завершения инициализации БД
+                await App.EnsurePricesAsync();
 
-                // === ДИАГНОСТИКА ===
-                bool dbExists = System.IO.File.Exists(pricesDbPath);
-                long dbSize = dbExists ? new System.IO.FileInfo(pricesDbPath).Length : 0;
+                string pricesDbPath = App.PricesDbPath ??
+                    System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
+
+                // Проверяем существование файла
+                if (!System.IO.File.Exists(pricesDbPath))
+                {
+                    System.Diagnostics.Debug.WriteLine("prices.db not found at: " + pricesDbPath);
+                    // Создаём пустую БД чтобы не крашилось
+                    try
+                    {
+                        var dir = System.IO.Path.GetDirectoryName(pricesDbPath);
+                        if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir))
+                            System.IO.Directory.CreateDirectory(dir);
+                        System.IO.File.WriteAllBytes(pricesDbPath, new byte[0]);
+                    }
+                    catch { }
+                }
 
                 _cache = new ProductCache(pricesDbPath);
-                int productCount = _cache.Count();
-
-                StatusLabel.Text = $"DB: {(dbExists ? "есть" : "НЕТ")} | Размер: {dbSize} байт | Товаров: {productCount}";
-                await Task.Delay(3000); // Показать диагностику 3 секунды
-                                        // === КОНЕЦ ДИАГНОСТИКИ ===
-
                 _prices = new PriceService(_cache);
 
                 _profile = await _storage.LoadProfileAsync();
@@ -164,6 +173,8 @@ namespace MealPlanner.App
                 _currentDay = 0;
                 RenderDaysStrip();
                 RenderDay();
+
+                int productCount = _cache?.Count() ?? 0;
                 PriceStatusLabel.Text = _prices.StatusText + " | Товаров: " + productCount;
 
                 _ = AutoRefreshPricesAsync();
@@ -171,7 +182,8 @@ namespace MealPlanner.App
             catch (Exception ex)
             {
                 _loading.Hide();
-                StatusLabel.Text = AppTexts.HumanError(ex);
+                StatusLabel.Text = "Ошибка: " + ex.GetType().Name + " - " + ex.Message;
+                System.Diagnostics.Debug.WriteLine("InitAsync failed: " + ex);
             }
         }
 
