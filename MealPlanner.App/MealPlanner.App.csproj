@@ -13,7 +13,7 @@
 
     <!-- Идентификация приложения -->
     <ApplicationTitle>MealPlanner</ApplicationTitle>
-    <ApplicationId>by.mealplanner.app</ApplicationId>
+    <ApplicationId>com.mealplanner.app</ApplicationId>
     <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
 
