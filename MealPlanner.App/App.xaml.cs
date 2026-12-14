@@ -15,7 +15,6 @@ namespace MealPlanner.App
         public static bool RecipesReady { get; private set; }
         public static Task WarmupTask { get; private set; }
 
-
         public App(ProfileStorage storage)
         {
             InitializeComponent();
@@ -47,7 +46,8 @@ namespace MealPlanner.App
                     RecipeDatabase.Init(dbPath);
                     RecipeDatabase.Warmup();
                     RecipesReady = true;
-                    // Внутри WarmupTask, после копирования recipes.db
+
+                    // Копирование prices.db из ресурсов
                     string pricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
                     if (!System.IO.File.Exists(pricesDbPath))
                     {

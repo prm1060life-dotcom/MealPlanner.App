@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
+using MealPlanner.Data;
 
 namespace MealPlanner.App
 {
@@ -25,6 +26,11 @@ namespace MealPlanner.App
 
             builder.Services.AddSingleton<ISecureVault, MauiSecureVault>();
             builder.Services.AddSingleton<ProfileStorage>();
+
+            // Регистрация EdostavkaApiClient для работы с локальной БД цен
+            string pricesDbPath = System.IO.Path.Combine(
+                Microsoft.Maui.Storage.FileSystem.AppDataDirectory, "prices.db");
+            builder.Services.AddSingleton(new EdostavkaApiClient(pricesDbPath));
 
             builder.Services.AddTransient<ConsentPage>();
             builder.Services.AddTransient<OnboardingPage>();
