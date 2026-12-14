@@ -102,29 +102,33 @@ namespace MealPlanner.App
             {
                 _loading.Show("Загружаю профиль...");
 
-                // Ждём завершения инициализации БД
-                await App.EnsurePricesAsync();
+                string pricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
 
-                string pricesDbPath = App.PricesDbPath ??
-                    System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
-
-                // Проверяем существование файла
+                // Защита: если файла нет, создаём пустую БД
                 if (!System.IO.File.Exists(pricesDbPath))
                 {
-                    System.Diagnostics.Debug.WriteLine("prices.db not found at: " + pricesDbPath);
-                    // Создаём пустую БД чтобы не крашилось
                     try
                     {
                         var dir = System.IO.Path.GetDirectoryName(pricesDbPath);
                         if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir))
                             System.IO.Directory.CreateDirectory(dir);
+
+                        // Копируем из ресурсов если есть
+                        using (var src = await FileSystem.OpenAppPackageFileAsync("prices.db"))
+                        using (var dst = System.IO.File.Create(pricesDbPath))
+                            await src.CopyToAsync(dst);
+                    }
+                    catch
+                    {
+                        // Создаём пустой файл чтобы SQLite не падал
                         System.IO.File.WriteAllBytes(pricesDbPath, new byte[0]);
                     }
-                    catch { }
                 }
 
                 _cache = new ProductCache(pricesDbPath);
                 _prices = new PriceService(_cache);
+
+                // ... остальной код без изменений
 
                 _profile = await _storage.LoadProfileAsync();
                 if (_profile == null || _profile.Age <= 0)
