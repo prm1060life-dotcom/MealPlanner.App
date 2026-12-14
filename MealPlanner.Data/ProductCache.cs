@@ -135,7 +135,6 @@ namespace MealPlanner.Data
             if (string.IsNullOrWhiteSpace(canonical)) return null;
             EnsureLoaded();
             string c = canonical.ToLower().Trim();
-
             CachedProduct best = null;
             foreach (var p in _memory)
             {
@@ -153,9 +152,11 @@ namespace MealPlanner.Data
             return _memory.Where(p => p.Canonical == c).ToList();
         }
 
-        public void SaveProducts(List<CachedProduct> products)
+        // === МЕТОД ДЛЯ ПАРСЕРА (ИСПРАВЛЕННЫЙ) ===
+        public void UpdateProducts(List<CachedProduct> products)
         {
             if (products == null || products.Count == 0) return;
+
             EnsureLoaded();
 
             lock (_lock)
@@ -170,35 +171,38 @@ namespace MealPlanner.Data
 
                         if (string.IsNullOrEmpty(p.Id))
                             p.Id = MakeId(p.Name, p.WeightGrams);
+
                         if (string.IsNullOrEmpty(p.Canonical))
                             p.Canonical = IngredientNormalizer.Normalize(p.Name);
+
                         if (p.UpdatedAt == default(DateTime))
                             p.UpdatedAt = DateTime.Now;
 
-                        // пересчитываем цену за кг если не задана
                         if (p.PricePerKg <= 0 && p.Price > 0 && p.WeightGrams > 0)
                             p.PricePerKg = Math.Round(p.Price / (decimal)(p.WeightGrams / 1000.0), 2);
 
-                        var row = new ProductRow
+                        if (_db != null)
                         {
-                            Id = p.Id,
-                            Name = p.Name,
-                            Canonical = p.Canonical,
-                            Category = p.Category ?? "",
-                            PricePerKg = (double)p.PricePerKg,
-                            Price = (double)p.Price,
-                            WeightGrams = p.WeightGrams,
-                            Unit = p.Unit ?? "",
-                            Url = p.Url ?? "",
-                            UpdatedTicks = p.UpdatedAt.Ticks
-                        };
+                            var row = new ProductRow
+                            {
+                                Id = p.Id,
+                                Name = p.Name,
+                                Canonical = p.Canonical,
+                                Category = p.Category,
+                                PricePerKg = (double)p.PricePerKg,
+                                Price = (double)p.Price,
+                                WeightGrams = p.WeightGrams,
+                                Unit = p.Unit,
+                                Url = p.Url,
+                                UpdatedTicks = p.UpdatedAt.Ticks
+                            };
+                            _db.InsertOrReplace(row);
+                        }
 
-                        if (_db != null) _db.InsertOrReplace(row);
-
-                        // обновляем память
-                        int idx = _memory.FindIndex(x => x.Id == p.Id);
-                        if (idx >= 0) _memory[idx] = p;
-                        else _memory.Add(p);
+                        // Обновляем в памяти
+                        var existing = _memory.FirstOrDefault(x => x.Id == p.Id);
+                        if (existing != null) _memory.Remove(existing);
+                        _memory.Add(p);
                     }
 
                     if (_db != null)
@@ -212,6 +216,12 @@ namespace MealPlanner.Data
                     try { if (_db != null) _db.Rollback(); } catch { }
                 }
             }
+        }
+
+        // Совместимость со старым кодом
+        public void SaveProducts(List<CachedProduct> products)
+        {
+            UpdateProducts(products);
         }
 
         private static string MakeId(string name, double weight)
@@ -259,7 +269,7 @@ namespace MealPlanner.Data
             }
         }
 
-        // Удалить устаревшие записи (старше N дней)
+        // === ИСПРАВЛЕННЫЙ МЕТОД CLEANUP ===
         public void Cleanup(int olderThanDays)
         {
             lock (_lock)
@@ -268,11 +278,14 @@ namespace MealPlanner.Data
                 {
                     EnsureLoaded();
                     var cutoff = DateTime.Now.AddDays(-olderThanDays);
-                    var old = _memory.Where(p => p.UpdatedAt < cutoff).ToList();
-                    foreach (var p in old)
+
+                    // Находим элементы для удаления
+                    var toRemove = _memory.Where(p => p.UpdatedAt < cutoff).ToList();
+
+                    foreach (var p in toRemove)
                     {
                         if (_db != null) _db.Delete<ProductRow>(p.Id);
-                        _memory.Remove(p);
+                        _memory.Remove(p); // Удаляем сам объект, а не p.Key
                     }
                 }
                 catch { }

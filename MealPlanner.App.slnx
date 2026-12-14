@@ -6,4 +6,5 @@
   <Project Path="MealPlanner.Data/MealPlanner.Data.csproj" />
   <Project Path="MealPlanner.DbBuilder/MealPlanner.DbBuilder.csproj" Id="797c64a4-d393-4d75-b90e-92fe3a0eb09b" />
   <Project Path="MealPlanner.Services/MealPlanner.Services.csproj" />
+  <Project Path="PriceParser/PriceParser.csproj" Id="d9c774e8-5923-4d3c-bf5b-ec44114cabca" />
 </Solution>

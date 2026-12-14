@@ -326,60 +326,49 @@ namespace MealPlanner.App
             string canonical = IngredientNormalizer.Normalize(rawName);
             string displayName = IngredientNormalizer.DisplayName(rawName);
 
-            // === КОЛИЧЕСТВО ===
+            // === ШАГ 1: КОЛИЧЕСТВО + ЕДИНИЦЫ (один экран) ===
             string unitChoice = await DisplayActionSheet(
                 "Сколько «" + displayName + "»?", "Отмена", null,
-                "Граммы (г)", "Килограммы (кг)", "Штуки", "Литры / миллилитры");
+                "500 г", "1 кг", "5 шт", "1 л", "Другое...");
 
             if (unitChoice == null || unitChoice == "Отмена") return;
 
-            string placeholder = "500";
-            if (unitChoice.StartsWith("Кило")) placeholder = "1";
-            else if (unitChoice.StartsWith("Штук")) placeholder = "5";
-            else if (unitChoice.StartsWith("Литры")) placeholder = "1";
-
-            string amountStr = await DisplayPromptAsync("Количество",
-                unitChoice + ": сколько?",
-                initialValue: placeholder, keyboard: Keyboard.Numeric,
-                accept: "Далее", cancel: "Отмена");
-            if (amountStr == null) return;
-
-            double amount;
-            if (!double.TryParse(amountStr.Replace(',', '.'), NumberStyles.Any,
-                CultureInfo.InvariantCulture, out amount) || amount <= 0)
+            double grams = 0;
+            if (unitChoice == "500 г") grams = 500;
+            else if (unitChoice == "1 кг") grams = 1000;
+            else if (unitChoice == "5 шт") grams = 5 * GuessPieceWeight(canonical);
+            else if (unitChoice == "1 л") grams = 1000;
+            else
             {
-                await DisplayAlert("Ошибка", "Укажи количество больше нуля", "OK");
-                return;
+                string amountStr = await DisplayPromptAsync("Количество в граммах",
+                    "Сколько граммов?", initialValue: "500", keyboard: Keyboard.Numeric,
+                    accept: "Далее", cancel: "Отмена");
+                if (amountStr == null) return;
+                if (!double.TryParse(amountStr.Replace(',', '.'), System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out grams) || grams <= 0)
+                {
+                    await DisplayAlert("Ошибка", "Укажи число больше нуля", "OK");
+                    return;
+                }
             }
 
-            double grams;
-            if (unitChoice.StartsWith("Кило")) grams = amount * 1000;
-            else if (unitChoice.StartsWith("Штук")) grams = amount * GuessPieceWeight(canonical);
-            else if (unitChoice.StartsWith("Литры")) grams = amount * 1000;
-            else grams = amount;
-
-            if (grams <= 0 || grams > 1000000)
-            {
-                await DisplayAlert("Ошибка", "Количество вне допустимого диапазона", "OK");
-                return;
-            }
-
-            // === МЕСТО ХРАНЕНИЯ ===
-            int suggestedDays = ShelfLife.DefaultDays(canonical, StoragePlace.Fridge);
+            // === ШАГ 2: МЕСТО ХРАНЕНИЯ (сразу после количества) ===
+            int fridgeDays = ShelfLife.DefaultDays(canonical, StoragePlace.Fridge);
             int pantryDays = ShelfLife.DefaultDays(canonical, StoragePlace.Pantry);
 
             string placeChoice = await DisplayActionSheet(
-                "Где хранить «" + displayName + "»?", "Отмена", null,
-                "📦 Шкаф — крупы, консервы (до " + pantryDays + " дн.)",
-                "❄️ Холодильник — молочное, мясо, овощи (до " + suggestedDays + " дн.)",
-                "🧊 Морозилка — заморозка (до 180 дн.)");
+                "Где хранить «" + displayName + "» (" + grams.ToString("F0") + " г)?",
+                "Отмена", null,
+                "❄️ Холодильник (" + fridgeDays + " дн.)",
+                "🧊 Морозилка (180 дн.)",
+                "📦 Шкаф (" + pantryDays + " дн.)");
 
             if (placeChoice == null || placeChoice == "Отмена") return;
 
             StoragePlace place;
-            if (placeChoice.StartsWith("📦")) place = StoragePlace.Pantry;
-            else if (placeChoice.StartsWith("❄️")) place = StoragePlace.Fridge;
-            else place = StoragePlace.Freezer;
+            if (placeChoice.Contains("Морозилка")) place = StoragePlace.Freezer;
+            else if (placeChoice.Contains("Шкаф")) place = StoragePlace.Pantry;
+            else place = StoragePlace.Fridge;
 
             var item = new PantryItem
             {
@@ -394,30 +383,12 @@ namespace MealPlanner.App
             int days = ShelfLife.DefaultDays(canonical, place);
             item.ExpiresAt = DateTime.Today.AddDays(days);
 
-            // === СРОК ГОДНОСТИ ===
-            bool custom = await DisplayAlert("Срок годности",
-                "По умолчанию: " + days + " дн.\nГоден до " +
-                item.ExpiresAt.Value.ToString("dd.MM.yyyy") + "\n\nИзменить срок?",
-                "Изменить", "Оставить");
-
-            if (custom)
-            {
-                string daysStr = await DisplayPromptAsync("Срок годности",
-                    "Через сколько дней испортится?",
-                    initialValue: days.ToString(), keyboard: Keyboard.Numeric,
-                    accept: "OK", cancel: "Отмена");
-                int cd;
-                if (daysStr != null && int.TryParse(daysStr, out cd) && cd >= 0 && cd <= 3650)
-                    item.ExpiresAt = DateTime.Today.AddDays(cd);
-            }
-
             _profile.Pantry.Add(item);
             _profile.UsePantry = true;
             await _storage.SaveProfileAsync(_profile);
             Render();
 
-            StatusLabel.Text = "✅ " + displayName + " · " + item.AmountText +
-                               " · " + item.PlaceIcon + " " + item.PlaceName;
+            StatusLabel.Text = "✅ " + displayName + " · " + item.AmountText + " · " + item.PlaceIcon;
         }
 
         private static double GuessPieceWeight(string canonical)

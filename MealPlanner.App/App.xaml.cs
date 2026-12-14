@@ -47,6 +47,14 @@ namespace MealPlanner.App
                     RecipeDatabase.Init(dbPath);
                     RecipeDatabase.Warmup();
                     RecipesReady = true;
+                    // Внутри WarmupTask, после копирования recipes.db
+                    string pricesDbPath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "prices.db");
+                    if (!System.IO.File.Exists(pricesDbPath))
+                    {
+                        using (var src = await FileSystem.OpenAppPackageFileAsync("prices.db"))
+                        using (var dst = System.IO.File.Create(pricesDbPath))
+                            await src.CopyToAsync(dst);
+                    }
                 }
                 catch (Exception ex)
                 {
