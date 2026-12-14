@@ -273,19 +273,21 @@ namespace MealPlanner.Services
             }
         }
 
+        // === ПОИСК ЦЕНЫ ПРОДУКТА ===
+
         private CachedProduct FindProduct(string canonical)
         {
             if (_cache == null || string.IsNullOrEmpty(canonical)) return null;
 
-            // 1. Прямое попадание по канону
+            // 1. Прямое попадание по канону (самый быстрый путь)
             var direct = _cache.FindByCanonical(canonical);
             if (direct != null && !IsJunkProduct(direct.Name, canonical)) return direct;
 
-            // 2. Получаем все товары и фильтруем
+            // 2. Получаем все товары
             var all = _cache.GetAll();
             if (all == null || all.Count == 0) return null;
 
-            var terms = IngredientNormalizer.GetSearchTerms(canonical);
+            string canonLower = canonical.ToLower();
             CachedProduct best = null;
             double bestScore = double.MaxValue;
 
@@ -293,19 +295,31 @@ namespace MealPlanner.Services
             {
                 if (p == null || string.IsNullOrWhiteSpace(p.Name)) continue;
 
-                // === ЖЁСТКИЙ ФИЛЬТР: пропускаем мусор ===
+                // === ЖЁСТКИЙ ФИЛЬТР: сразу пропускаем мусор ===
                 if (IsJunkProduct(p.Name, canonical)) continue;
 
-                bool matches = false;
-                foreach (var term in terms)
+                string nameLower = p.Name.ToLower();
+
+                // === УМНЫЙ ПОИСК ===
+                // Нам подходят только товары, которые:
+                // А) Точно называются как ингредиент ("Морковь")
+                // Б) Начинаются с ингредиента ("Морковь мытая", "Молоко 3.2%")
+                // В) Содержат ингредиент как отдельное слово в начале ("Филе куриное")
+
+                bool isMatch = false;
+
+                // Точное совпадение
+                if (nameLower == canonLower) isMatch = true;
+                // Начинается с канона + пробел/цифра (Морковь мытая, Молоко 3.2%)
+                else if (nameLower.StartsWith(canonLower + " ") || nameLower.StartsWith(canonLower + " 0123456789")) isMatch = true;
+                // Для составных названий (куриное филе -> филе куриное)
+                else if (canonLower.Contains(" "))
                 {
-                    if (IngredientNormalizer.MatchesQuery(term, p.Name))
-                    {
-                        matches = true;
-                        break;
-                    }
+                    // Если ищем "куриное филе", а товар "филе куриное" - это ок
+                    if (nameLower == SwapWords(canonLower)) isMatch = true;
                 }
-                if (!matches) continue;
+
+                if (!isMatch) continue;
 
                 double score = ScoreProduct(canonical, p);
                 if (score < bestScore)
@@ -318,7 +332,15 @@ namespace MealPlanner.Services
             return best;
         }
 
-        // === НОВЫЙ МЕТОД: проверка на мусорные товары ===
+        // Вспомогательный метод для перестановки слов (простой вариант)
+        private string SwapWords(string s)
+        {
+            var parts = s.Split(' ');
+            if (parts.Length == 2) return parts[1] + " " + parts[0];
+            return s;
+        }
+
+        // === ФИЛЬТР МУСОРА ===
         private bool IsJunkProduct(string productName, string canonical)
         {
             if (string.IsNullOrWhiteSpace(productName)) return true;
@@ -326,78 +348,62 @@ namespace MealPlanner.Services
             string name = productName.ToLower();
             string canon = canonical.ToLower();
 
-            // Если название слишком длинное относительно канона — скорее всего составной продукт
-            if (name.Length > canon.Length + 25) return true;
-
-            // === ЧЁРНЫЙ СПИСОК СЛОВ ===
-            // Детское питание
-            string[] babyFood = {
-        "пюре", "детск", "малыш", "агуша", "фрутоняня",
-        "бабушкино лукошко", "маленькое счастье", "тема",
-        "педиашур", "нутрилон", "нан", "симилак", "хипп",
-        "гербер", "семпер", "бebi", "baby", "kids"
-    };
-            foreach (var w in babyFood)
-                if (name.Contains(w)) return true;
-
-            // Полуфабрикаты и готовые блюда
-            string[] processed = {
-        "ролтон", "доширак", "биг ланч", "горячий стакан",
-        "фаршмак", "паштет", "паста", "соус", "кетчуп", "майонез",
-        "приправ", "специи", "смесь для", "полуфабрикат",
-        "замороженн", "консерв", "копчен", "вялен", "сушен", "маринован",
-        "готовый", "быстрого приготовления"
-    };
-            foreach (var w in processed)
-                if (name.Contains(w)) return true;
-
-            // Напитки (если ищем не напиток)
-            if (canon != "чай" && canon != "кофе" && canon != "сок")
+            // 1. Детское питание и пюре (ГЛАВНАЯ ПРОБЛЕМА)
+            // Если в названии есть "пюре", "детск", "агуша" и т.д. — это мусор
+            // Исключение: если мы сами ищем "пюре" (редко, но бывает)
+            if (!canon.Contains("пюре") && !canon.Contains("детск"))
             {
-                string[] drinks = { "чай", "кофе", "напиток", "нектар", "морс", "квас" };
-                foreach (var w in drinks)
+                string[] babyKeywords = {
+                    "пюре", "детск", "малыш", "агуша", "фрутоняня",
+                    "бабушкино лукошко", "маленькое счастье", "тема",
+                    "педиашур", "нутрилон", "нан", "симилак", "хипп",
+                    "гербер", "семпер", "бebi", "baby", "kids", "для детей"
+                };
+                foreach (var w in babyKeywords)
                     if (name.Contains(w)) return true;
             }
 
-            // Специфические исключения для конкретных продуктов
+            // 2. Полуфабрикаты и готовые блюда
+            string[] processedKeywords = {
+                "ролтон", "доширак", "биг ланч", "горячий стакан",
+                "фаршмак", "паштет", "паста", "соус", "кетчуп", "майонез",
+                "приправ", "специи", "смесь для", "полуфабрикат",
+                "замороженн", "консерв", "копчен", "вялен", "сушен", "маринован",
+                "готовый", "быстрого приготовления", "лапша", "вермишель"
+            };
+            foreach (var w in processedKeywords)
+                if (name.Contains(w)) return true;
+
+            // 3. Напитки (если ищем не напиток)
+            // Чтобы "лимон" не находил "чай с лимоном", а "яблоко" не находил "сок яблочный"
+            if (!canon.Contains("чай") && !canon.Contains("кофе") && !canon.Contains("сок") && !canon.Contains("напиток"))
+            {
+                string[] drinkKeywords = { "чай", "кофе", "напиток", "нектар", "морс", "квас", "сок", "вода" };
+                foreach (var w in drinkKeywords)
+                {
+                    // Если название содержит "сок", "чай" и т.д. — это напиток, а не продукт
+                    if (name.Contains(w)) return true;
+                }
+            }
+
+            // 4. Специфические исключения (хардкод для сложных случаев)
             switch (canon)
             {
-                case "капуста":
-                    if (name.Contains("цветн") && name.Contains("пюре")) return true;
+                case "сахар":
+                    // "Пюре без сахара" содержит слово "сахар", но это пюре.
+                    // Фильтр пюре выше уже должен был его поймать, но на всякий случай:
+                    if (name.Contains("пюре") || name.Contains("йогурт") || name.Contains("творог")) return true;
                     break;
-                case "морковь":
-                    if (name.Contains("пюре")) return true;
-                    break;
-                case "лимон":
-                    if (name.Contains("чай") || name.Contains("напиток")) return true;
-                    break;
-                case "яблоко":
-                    if (name.Contains("пюре") || name.Contains("сок") || name.Contains("чипсы")) return true;
-                    break;
-                case "ягоды":
-                    if (name.Contains("пюре") || name.Contains("варенье") || name.Contains("джем")) return true;
-                    break;
-                case "кефир":
-                    if (name.Contains("детск") || name.Contains("био") && name.Contains("дет")) return true;
-                    break;
+
                 case "молоко":
-                    if (name.Contains("детск") || name.Contains("сгущен") || name.Contains("кокос") || name.Contains("миндальн")) return true;
+                    // Исключаем растительное и сухое, если ищем обычное
+                    if (name.Contains("кокос") || name.Contains("миндальн") || name.Contains("соевое") ||
+                        name.Contains("сухое") || name.Contains("сгущен")) return true;
                     break;
-                case "творог":
-                    if (name.Contains("пюре") || name.Contains("сырок") && name.Contains("глазир")) return true;
-                    break;
-                case "говядина":
-                    if (name.Contains("лапш") || name.Contains("ролтон") || name.Contains("тушенка")) return true;
-                    break;
-                case "куриное филе":
-                case "филе куриное":
-                    if (name.Contains("приправ") || name.Contains("специи") || name.Contains("бульон")) return true;
-                    break;
-                case "рыба":
-                    if (name.Contains("паст") || name.Contains("паштет") || name.Contains("консерв")) return true;
-                    break;
-                case "фарш":
-                    if (name.Contains("фаршмак") || name.Contains("паштет")) return true;
+
+                case "кефир":
+                    // Исключаем детский
+                    if (name.Contains("детск") || name.Contains("био") && name.Length > 15) return true;
                     break;
             }
 
@@ -410,48 +416,25 @@ namespace MealPlanner.Services
             string canonLower = canonical.ToLower();
             double score = 0;
 
-            // Точное совпадение — идеально
-            if (name == canonLower) score -= 1000;
-            // Название начинается с канона — очень хорошо
-            else if (name.StartsWith(canonLower + " ")) score -= 500;
-            else if (name.StartsWith(canonLower)) score -= 400;
-            // Канон отдельным словом
-            else if (name.Contains(" " + canonLower + " ")) score -= 300;
-            else if (name.EndsWith(" " + canonLower)) score -= 250;
-            // Просто содержит — слабее
-            else if (name.Contains(canonLower)) score -= 100;
+            // Точное совпадение — идеально (0 баллов)
+            if (name == canonLower) return 0;
 
-            // === ШТРАФЫ ЗА НЕРелевантные ТОВАРЫ ===
+            // Название начинается с канона — очень хорошо (10 баллов)
+            if (name.StartsWith(canonLower)) score += 10;
 
-            // Детское питание / пюре — высокий штраф
-            string[] babyFood = { "пюре", "детск", "малыш", "агуша", "фрутоняня",
-                          "бабушкино лукошко", "маленькое счастье" };
-            foreach (var w in babyFood)
-                if (name.Contains(w)) score += 500;
+            // Перестановка слов (филе куриное -> куриное филе) — хорошо (20 баллов)
+            else if (name == SwapWords(canonLower)) score += 20;
 
-            // Готовые блюда / полуфабрикаты
-            string[] processed = { "готов", "полуфабрикат", "замороженн", "консерв",
-                           "копчен", "вялен", "сушен", "маринован", "кетчуп",
-                           "соус", "майонез", "приправа" };
-            foreach (var w in processed)
-                if (name.Contains(w)) score += 200;
-
-            // Составные продукты (содержат "из", "с", "и" — вероятно смесь)
-            if (name.Contains(" из ") || name.Contains(" с ") && name.Length > canonLower.Length + 10)
-                score += 150;
-
-            // Штраф за длинное название (простые продукты имеют короткие названия)
-            score += Math.Max(0, name.Length - canonLower.Length) * 2;
+            // Чем короче название, тем лучше (обычно простые продукты имеют короткие названия)
+            // "Морковь" (7 букв) лучше чем "Морковь мытая экстра" (20 букв)
+            score += (name.Length - canonLower.Length) * 0.5;
 
             // Предпочитаем адекватную цену за кг
             if (p.PricePerKg > 0)
             {
-                if (p.PricePerKg > 100m) score += 100;      // слишком дорого
-                else if (p.PricePerKg < 0.5m) score += 100;  // подозрительно дешево
+                if (p.PricePerKg > 100m) score += 50;      // слишком дорого для простого продукта
+                else if (p.PricePerKg < 0.5m) score += 50;  // подозрительно дешево
             }
-
-            // Бонус за короткое название (ближе к простому продукту)
-            if (name.Length <= canonLower.Length + 5) score -= 50;
 
             return score;
         }
