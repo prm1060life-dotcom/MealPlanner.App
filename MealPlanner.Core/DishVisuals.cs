@@ -47,7 +47,7 @@ namespace MealPlanner.Core
             string t = string.IsNullOrEmpty(title) ? "" : title.ToLower();
 
             // Неоднозначные напитки — сразу (кисель овсяный ≠ каша)
-            if (t.Contains("компот") || t.Contains("морс") || t.Contains("кисель")) return "";
+            if (t.Contains("компот") || t.Contains("морс") || t.Contains("кисель")) return "food_drink.png";
 
             if (t.Contains("запеканк")) return "food_casserole.png";
             // Каша ПЕРЕД творогом: "Каша с творогом" — это каша
@@ -94,7 +94,7 @@ namespace MealPlanner.Core
 
             // Напитки — в конце, чтобы "Сырники с какао" остались творогом
             if (t.Contains("чай") || t.Contains("кофе") || t.Contains("какао") ||
-                t.Contains("сок") || t.Contains("напиток")) return "";
+                t.Contains("сок") || t.Contains("напиток")) return "food_drink.png";
 
             return "food_garnish.png";
         }

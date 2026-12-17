@@ -21,16 +21,9 @@ namespace MealPlanner.App
             _storage = storage;
             Title = "История недель";
 
-            var top = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
-            var burger = new Button { Text = "☰", FontSize = 20, BackgroundColor = Colors.Transparent, TextColor = ThemeHelper.Text };
-            burger.Clicked += (s, e) => RootPage.ShowMenu();
-            var title = new Label { Text = "История недель", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = ThemeHelper.Text, VerticalOptions = LayoutOptions.Center };
-            Grid.SetColumn(title, 1);
-            top.Children.Add(burger);
-            top.Children.Add(title);
-
+            
             var root = new VerticalStackLayout { Padding = new Thickness(14), Spacing = 10 };
-            root.Children.Add(top);
+            
             root.Children.Add(new Label { Text = "Хранятся последние 12 недель. Повтори удачное меню на любую неделю.", FontSize = 12, TextColor = ThemeHelper.TextMuted });
             root.Children.Add(_status);
             root.Children.Add(_panel);

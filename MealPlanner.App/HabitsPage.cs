@@ -26,17 +26,10 @@ namespace MealPlanner.App
         public HabitsPage(ProfileStorage storage)
         {
             _storage = storage;
-
-            var top = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
-            var burger = new Button { Text = "☰", FontSize = 20, BackgroundColor = Colors.Transparent, TextColor = ThemeHelper.Text };
-            burger.Clicked += (s, e) => RootPage.ShowMenu();
-            var title = new Label { Text = "Вес и вода", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = ThemeHelper.Text, VerticalOptions = LayoutOptions.Center };
-            Grid.SetColumn(title, 1);
-            top.Children.Add(burger);
-            top.Children.Add(title);
+            Title = "Вес и вода";
 
             var root = new VerticalStackLayout { Padding = new Thickness(14), Spacing = 12 };
-            root.Children.Add(top);
+            
             root.Children.Add(BuildWeightCard());
             root.Children.Add(BuildWaterCard());
 
