@@ -18,10 +18,15 @@ namespace MealPlanner.App
         private readonly Label _weightSub = new Label { FontSize = 12, TextColor = ThemeHelper.TextMuted };
         private readonly VerticalStackLayout _weightList = new VerticalStackLayout { Spacing = 2 };
         private readonly Entry _weightEntry = new Entry { Keyboard = Keyboard.Numeric, Placeholder = "Новый вес, кг", FontSize = 15 };
+        private readonly HorizontalStackLayout _weightChart = new HorizontalStackLayout { Spacing = 5, Padding = new Thickness(0, 6) };
+        private readonly Label _weightChartHint = new Label { FontSize = 11, TextColor = ThemeHelper.TextMuted };
 
         private readonly Label _waterTitle = new Label { FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = ThemeHelper.Text };
         private readonly Label _waterSub = new Label { FontSize = 12, TextColor = ThemeHelper.TextMuted };
         private readonly ProgressBar _waterBar = new ProgressBar { ProgressColor = ThemeHelper.Primary };
+        private readonly HorizontalStackLayout _waterWeek = new HorizontalStackLayout { Spacing = 6, Padding = new Thickness(0, 6) };
+
+        private static readonly string[] DayShort = { "Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
 
         public HabitsPage(ProfileStorage storage)
         {
@@ -29,10 +34,10 @@ namespace MealPlanner.App
             Title = "Вес и вода";
 
             var root = new VerticalStackLayout { Padding = new Thickness(14), Spacing = 12 };
-            
             root.Children.Add(BuildWeightCard());
+            root.Children.Add(BuildWeightChartCard());
             root.Children.Add(BuildWaterCard());
-
+            root.Children.Add(BuildWaterWeekCard());
             Content = new ScrollView { Content = root };
         }
 
@@ -63,7 +68,15 @@ namespace MealPlanner.App
             Grid.SetColumn(save, 1);
             row.Children.Add(save);
             v.Children.Add(row);
+            return Card(v);
+        }
 
+        private View BuildWeightChartCard()
+        {
+            var v = new VerticalStackLayout { Spacing = 4 };
+            v.Children.Add(new Label { Text = "📈 Динамика веса", FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = ThemeHelper.Text });
+            v.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = _weightChart });
+            v.Children.Add(_weightChartHint);
             return Card(v);
         }
 
@@ -82,11 +95,17 @@ namespace MealPlanner.App
             plus.Clicked += (s, e) => OnWaterClicked(250);
             var plus500 = new Button { Text = "+500", FontSize = 14, Padding = new Thickness(14, 6), BackgroundColor = ThemeHelper.Primary, TextColor = Colors.White, CornerRadius = 10 };
             plus500.Clicked += (s, e) => OnWaterClicked(500);
-            row.Children.Add(minus);
-            row.Children.Add(plus);
-            row.Children.Add(plus500);
+            row.Children.Add(minus); row.Children.Add(plus); row.Children.Add(plus500);
             v.Children.Add(row);
+            return Card(v);
+        }
 
+        private View BuildWaterWeekCard()
+        {
+            var v = new VerticalStackLayout { Spacing = 4 };
+            v.Children.Add(new Label { Text = "🗓️ Вода за неделю", FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = ThemeHelper.Text });
+            v.Children.Add(_waterWeek);
+            v.Children.Add(new Label { Text = "Зелёный столбик — норма выполнена.", FontSize = 11, TextColor = ThemeHelper.TextMuted });
             return Card(v);
         }
 
@@ -111,6 +130,13 @@ namespace MealPlanner.App
             Render();
         }
 
+        private double WaterOn(DateTime d)
+        {
+            if (_profile.WaterLog == null) return 0;
+            var x = _profile.WaterLog.FirstOrDefault(w => w.Date.Date == d.Date);
+            return x != null ? x.Ml : 0;
+        }
+
         private void Render()
         {
             double bmi = HabitsHelper.Bmi(_profile);
@@ -121,23 +147,79 @@ namespace MealPlanner.App
                 " · записей: " + _profile.WeightLog.Count;
 
             _weightList.Children.Clear();
-            var last = _profile.WeightLog.OrderByDescending(w => w.Date).Take(7).ToList();
-            foreach (var w in last)
-            {
-                _weightList.Children.Add(new Label
-                {
-                    Text = w.Date.ToString("dd.MM.yyyy") + "  —  " + w.Kg.ToString("0.#") + " кг",
-                    FontSize = 13,
-                    TextColor = ThemeHelper.TextMuted
-                });
-            }
+            foreach (var w in _profile.WeightLog.OrderByDescending(x => x.Date).Take(5))
+                _weightList.Children.Add(new Label { Text = w.Date.ToString("dd.MM.yyyy") + "  —  " + w.Kg.ToString("0.#") + " кг", FontSize = 13, TextColor = ThemeHelper.TextMuted });
+
+            RenderWeightChart();
+            RenderWaterWeek();
 
             double ml = HabitsHelper.WaterToday(_profile);
             int goal = HabitsHelper.WaterGoalMl(_profile);
             _waterTitle.Text = ml.ToString("0") + " мл из " + goal + " мл";
             _waterBar.Progress = goal > 0 ? Math.Min(1.0, ml / goal) : 0;
-            int glasses = (int)Math.Round(ml / 250.0);
-            _waterSub.Text = "Это " + glasses + " стакан(ов) по 250 мл. Норма считается как 30 мл на кг веса.";
+            _waterSub.Text = "Это " + (int)Math.Round(ml / 250.0) + " стакан(ов) по 250 мл. Норма — 30 мл на кг веса.";
+        }
+
+        private void RenderWeightChart()
+        {
+            _weightChart.Children.Clear();
+            var data = _profile.WeightLog.OrderBy(x => x.Date).TakeLast(14).ToList();
+            if (data.Count < 2)
+            {
+                _weightChartHint.Text = "Добавь минимум 2 записи веса, чтобы увидеть график.";
+                return;
+            }
+            double min = data.Min(x => x.Kg), max = data.Max(x => x.Kg);
+            double span = Math.Max(0.5, max - min);
+            _weightChartHint.Text = "Мин " + min.ToString("0.#") + " · Макс " + max.ToString("0.#") + " кг · последние " + data.Count + " записей";
+
+            for (int i = 0; i < data.Count; i++)
+            {
+                var w = data[i];
+                double h = 18 + 92 * (w.Kg - min) / span;
+                bool down = i > 0 && w.Kg <= data[i - 1].Kg;
+                var bar = new BoxView
+                {
+                    WidthRequest = 16,
+                    HeightRequest = h,
+                    CornerRadius = new CornerRadius(4),
+                    Color = down ? ThemeHelper.Primary : Color.FromArgb("#E8A23D"),
+                    VerticalOptions = LayoutOptions.End
+                };
+                var col = new VerticalStackLayout { Spacing = 3, WidthRequest = 20 };
+                var holder = new Grid { HeightRequest = 112 };
+                holder.Children.Add(bar);
+                col.Children.Add(holder);
+                col.Children.Add(new Label { Text = w.Date.ToString("dd.MM"), FontSize = 8, TextColor = ThemeHelper.TextMuted, HorizontalTextAlignment = TextAlignment.Center });
+                _weightChart.Children.Add(col);
+            }
+        }
+
+        private void RenderWaterWeek()
+        {
+            _waterWeek.Children.Clear();
+            int goal = HabitsHelper.WaterGoalMl(_profile);
+            for (int i = 6; i >= 0; i--)
+            {
+                var d = DateTime.Today.AddDays(-i);
+                double ml = WaterOn(d);
+                double frac = goal > 0 ? Math.Min(1.0, ml / goal) : 0;
+                bool done = ml >= goal && goal > 0;
+                var bar = new BoxView
+                {
+                    WidthRequest = 22,
+                    HeightRequest = 10 + 90 * frac,
+                    CornerRadius = new CornerRadius(5),
+                    Color = done ? ThemeHelper.Primary : ThemeHelper.Surface,
+                    VerticalOptions = LayoutOptions.End
+                };
+                var holder = new Grid { HeightRequest = 104 };
+                holder.Children.Add(bar);
+                var col = new VerticalStackLayout { Spacing = 3, WidthRequest = 30 };
+                col.Children.Add(holder);
+                col.Children.Add(new Label { Text = DayShort[(int)d.DayOfWeek], FontSize = 10, TextColor = ThemeHelper.TextMuted, HorizontalTextAlignment = TextAlignment.Center });
+                _waterWeek.Children.Add(col);
+            }
         }
 
         private async void OnSaveWeightClicked(object sender, EventArgs e)
@@ -156,10 +238,7 @@ namespace MealPlanner.App
                 _weightEntry.Text = "";
                 Render();
             }
-            catch (Exception ex)
-            {
-                await DisplayAlert("Ошибка", ex.Message, "Ок");
-            }
+            catch (Exception ex) { await DisplayAlert("Ошибка", ex.Message, "Ок"); }
         }
 
         private async void OnWaterClicked(double ml)

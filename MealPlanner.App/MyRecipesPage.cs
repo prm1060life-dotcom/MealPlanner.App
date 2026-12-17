@@ -69,6 +69,9 @@ namespace MealPlanner.App
             
             root.Children.Add(new Label { Text = "Свои блюда участвуют в меню и списке покупок наравне со встроенными.", FontSize = 12, TextColor = ThemeHelper.TextMuted });
             root.Children.Add(add);
+            var paste = new Button { Text = "📋 Вставить рецептом из текста", FontSize = 14, BackgroundColor = ThemeHelper.SurfaceAlt, TextColor = ThemeHelper.Text, CornerRadius = 12 };
+            paste.Clicked += OnPasteTextClicked;
+            root.Children.Add(paste);
             root.Children.Add(_status);
             root.Children.Add(_listPanel);
             return new ScrollView { Content = root };
@@ -259,6 +262,15 @@ namespace MealPlanner.App
                 " · У " + (t[3] / portions).ToString("F1");
             if (unknown > 0)
                 _kbju.Text += "\n⚠️ " + unknown + " продукт(ов) без данных КБЖУ — расчёт приблизительный.";
+        }
+        private async void OnPasteTextClicked(object sender, EventArgs e)
+        {
+            await Navigation.PushAsync(new RecipeTextImportPage(parsed =>
+            {
+                ShowEditor(parsed);
+                _editing = null;
+                OnCalcClicked(null, null);
+            }));
         }
 
         private async void OnSaveClicked(object sender, EventArgs e)
