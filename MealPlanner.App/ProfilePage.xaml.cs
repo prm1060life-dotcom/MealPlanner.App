@@ -7,6 +7,7 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
 
 namespace MealPlanner.App
 {
@@ -36,6 +37,7 @@ namespace MealPlanner.App
             _storage = storage;
             BuildTabs();
             FillPickers();
+            BuildBackupSection();
         }
 
         protected override void OnAppearing()
@@ -589,16 +591,60 @@ namespace MealPlanner.App
         {
             try
             {
-                string json = Newtonsoft.Json.JsonConvert.SerializeObject(_profile,
-                    Newtonsoft.Json.Formatting.Indented);
-                await Clipboard.Default.SetTextAsync(json);
-                StatusLabel.Text = "📤 Данные скопированы в буфер обмена";
-                await DisplayAlert("Экспорт готов",
-                    "Все данные профиля скопированы в буфер обмена в формате JSON.\n\n" +
-                    "Вставь их в заметки или отправь себе, чтобы сохранить резервную копию.",
-                    "OK");
+                string pass = await DisplayPromptAsync("Пароль для копии",
+                    "Придумай пароль (минимум 4 символа). Запомни его — без него копию не восстановить.",
+                    "Далее", "Отмена", maxLength: 64);
+                if (pass == null) return;
+                if (pass.Length < 4) { StatusLabel.Text = "Пароль слишком короткий"; return; }
+
+                var backup = new BackupService(_storage);
+                string path = await backup.ExportAsync(pass);
+                await Share.Default.RequestAsync(new ShareFileRequest
+                {
+                    Title = "Резервная копия MealPlanner",
+                    File = new ShareFile(path)
+                });
+                StatusLabel.Text = "✅ Копия создана. Сохрани файл в надёжное место.";
             }
             catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
+        }
+
+        private void BuildBackupSection()
+        {
+            Tab5.Children.Add(new Label
+            {
+                Text = "🔐 Резервная копия",
+                FontSize = 16,
+                FontAttributes = FontAttributes.Bold,
+                TextColor = ThemeHelper.Text,
+                Margin = new Thickness(0, 12, 0, 0)
+            });
+            Tab5.Children.Add(new Label
+            {
+                Text = "Профиль, семья, кладовка, недели и рецепты — в одном зашифрованном файле. Пароль знаешь только ты.",
+                FontSize = 12,
+                TextColor = ThemeHelper.TextMuted
+            });
+            var import = new Button
+            {
+                Text = "📥 Импорт из файла",
+                FontSize = 14,
+                BackgroundColor = ThemeHelper.SurfaceAlt,
+                TextColor = ThemeHelper.Text,
+                CornerRadius = 12
+            };
+            import.Clicked += OnImportClicked;
+            Tab5.Children.Add(import);
+        }
+
+        private async void OnImportClicked(object sender, EventArgs e)
+        {
+            bool ok = await BackupFlow.ImportWithUiAsync(this, _storage);
+            if (ok)
+            {
+                StatusLabel.Text = "✅ Профиль восстановлен";
+                LoadAsync();
+            }
         }
 
         private async void OnDeleteAllClicked(object sender, EventArgs e)
