@@ -109,11 +109,11 @@ namespace MealPlanner.Core
             return null;
         }
 
-        // Удалить устаревшие (старше 2 недель)
+        // Храним ~12 недель для истории
         public static void Cleanup(List<PlannedWeek> weeks)
         {
             if (weeks == null) return;
-            var cutoff = CurrentWeekStart.AddDays(-14);
+            var cutoff = CurrentWeekStart.AddDays(-84);
             weeks.RemoveAll(w => w.WeekStart.Date < cutoff);
         }
 

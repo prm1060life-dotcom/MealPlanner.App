@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Storage;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
 
@@ -18,10 +20,14 @@ namespace MealPlanner.App
         private const string CardNumber = "4916 9896 3244 4625";
         private const string CardExpiry = "12/29";
 
-        public SupportPage()
+        private readonly ProfileStorage _storage;
+
+        public SupportPage(ProfileStorage storage)
         {
             InitializeComponent();
+            _storage = storage;
             BuildDetails();
+            BuildBackupSection();
         }
 
         protected override void OnAppearing()
@@ -40,6 +46,109 @@ namespace MealPlanner.App
             AddRow("БИК банка", Bic, Bic, true);
             AddRow("Номер карты", CardNumber, CardNumber.Replace(" ", ""), true);
             AddRow("Срок действия", CardExpiry, CardExpiry, false);
+        }
+
+        private void BuildBackupSection()
+        {
+            DetailsPanel.Children.Add(new Label
+            {
+                Text = "🔐 Резервная копия",
+                FontSize = 16,
+                FontAttributes = FontAttributes.Bold,
+                TextColor = ThemeHelper.Text,
+                Margin = new Thickness(0, 16, 0, 0)
+            });
+            DetailsPanel.Children.Add(new Label
+            {
+                Text = "Профиль, семья, кладовка, недели и заметки — в одном зашифрованном файле. " +
+                       "Пароль знаешь только ты: без него копию не открыть.",
+                FontSize = 12,
+                TextColor = ThemeHelper.TextMuted
+            });
+
+            var export = new Button
+            {
+                Text = "📤 Экспорт в файл",
+                FontSize = 14,
+                BackgroundColor = ThemeHelper.Primary,
+                TextColor = Colors.White,
+                CornerRadius = 12
+            };
+            export.Clicked += OnExportClicked;
+            DetailsPanel.Children.Add(export);
+
+            var import = new Button
+            {
+                Text = "📥 Импорт из файла",
+                FontSize = 14,
+                BackgroundColor = ThemeHelper.SurfaceAlt,
+                TextColor = ThemeHelper.Text,
+                CornerRadius = 12
+            };
+            import.Clicked += OnImportClicked;
+            DetailsPanel.Children.Add(import);
+        }
+
+        private async void OnExportClicked(object sender, EventArgs e)
+        {
+            try
+            {
+                string pass = await DisplayPromptAsync("Пароль для копии",
+                    "Придумай пароль (минимум 4 символа). Запомни его — без него копию не восстановить.",
+                    "Далее", "Отмена", maxLength: 64);
+                if (pass == null) return;
+                if (pass.Length < 4) { StatusLabel.Text = "Пароль слишком короткий"; return; }
+
+                var backup = new BackupService(_storage);
+                string path = await backup.ExportAsync(pass);
+
+                await Share.Default.RequestAsync(new ShareFileRequest
+                {
+                    Title = "Резервная копия MealPlanner",
+                    File = new ShareFile(path)
+                });
+                StatusLabel.Text = "✅ Копия создана. Сохрани файл в надёжное место.";
+            }
+            catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
+        }
+
+        private async void OnImportClicked(object sender, EventArgs e)
+        {
+            try
+            {
+                bool ok = await DisplayAlert("Восстановить копию?",
+                    "Текущий профиль, кладовка и планы будут ЗАМЕНЕНЫ данными из файла.",
+                    "Продолжить", "Отмена");
+                if (!ok) return;
+
+                var result = await FilePicker.Default.PickAsync(new PickOptions
+                {
+                    PickerTitle = "Выбери файл .mpbackup",
+                    FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                    {
+                        { DevicePlatform.Android, new[] { "application/octet-stream", "*/*" } }
+                    })
+                });
+                if (result == null) return;
+
+                string pass = await DisplayPromptAsync("Пароль копии",
+                    "Введи пароль, который задавал при экспорте.", "Восстановить", "Отмена", maxLength: 64);
+                if (pass == null) return;
+
+                var backup = new BackupService(_storage);
+                var profile = await backup.ImportAsync(result.FullPath, pass);
+                profile.EnsureFamily();
+                await _storage.SaveProfileAsync(profile);
+
+                StatusLabel.Text = "✅ Профиль восстановлен";
+                await DisplayAlert("Готово",
+                    "Данные восстановлены. Открой «Меню» — оно пересоберётся по твоим данным.", "Отлично");
+            }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                StatusLabel.Text = "❌ Неверный пароль или файл повреждён";
+            }
+            catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
         }
 
         private void AddRow(string label, string display, string copyValue, bool monospace)
@@ -64,12 +173,7 @@ namespace MealPlanner.App
             };
 
             var text = new VerticalStackLayout { Spacing = 2 };
-            text.Children.Add(new Label
-            {
-                Text = label,
-                FontSize = 11,
-                TextColor = ThemeHelper.TextMuted
-            });
+            text.Children.Add(new Label { Text = label, FontSize = 11, TextColor = ThemeHelper.TextMuted });
             text.Children.Add(new Label
             {
                 Text = display,
@@ -81,12 +185,7 @@ namespace MealPlanner.App
             });
             grid.Children.Add(text);
 
-            var copyIcon = new Label
-            {
-                Text = "📋",
-                FontSize = 18,
-                VerticalOptions = LayoutOptions.Center
-            };
+            var copyIcon = new Label { Text = "📋", FontSize = 18, VerticalOptions = LayoutOptions.Center };
             Grid.SetColumn(copyIcon, 1);
             grid.Children.Add(copyIcon);
 
@@ -99,17 +198,12 @@ namespace MealPlanner.App
                 {
                     await Clipboard.Default.SetTextAsync(copyValue);
                     StatusLabel.Text = "✅ Скопировано: " + label;
-
-                    // визуальный отклик
                     var original = row.BackgroundColor;
                     row.BackgroundColor = ThemeHelper.Primary;
-                    await System.Threading.Tasks.Task.Delay(180);
+                    await Task.Delay(180);
                     row.BackgroundColor = original;
                 }
-                catch (Exception ex)
-                {
-                    StatusLabel.Text = AppTexts.HumanError(ex);
-                }
+                catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
             };
             row.GestureRecognizers.Add(tap);
 

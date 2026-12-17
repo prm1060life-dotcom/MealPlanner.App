@@ -72,6 +72,8 @@ namespace MealPlanner.App
                         page = new ShoppingListPage(_storage, _cache); break;
                     case "planning":
                         page = new WeekPlanningPage(_storage); break;
+                    case "history":
+                        page = new WeekHistoryPage(_storage); break;
                     case "pantry":
                         page = new PantryPage(_storage); break;
                     case "profile":
@@ -83,7 +85,7 @@ namespace MealPlanner.App
                     case "taste":
                         page = new TasteSurveyPage(_storage); break;
                     case "support":
-                        page = new SupportPage(); break;
+                        page = new SupportPage(_storage); break;
                     case "family":
                         page = new FamilyPage(_storage); break;
                     default:

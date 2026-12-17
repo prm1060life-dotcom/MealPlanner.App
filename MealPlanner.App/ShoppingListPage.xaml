@@ -2,62 +2,76 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MealPlanner.App.ShoppingListPage"
-             Title="Список покупок">
+             Title="Список покупок"
+             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#121815}">
 
-    <!-- 4 строки: Шапка, Статус, Список, Кнопка -->
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="14" RowSpacing="10">
 
-        <!-- 0. Шапка с итогами -->
-        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="12,10,12,4">
-            <VerticalStackLayout Spacing="3">
-                <Label x:Name="TotalLabel" Style="{StaticResource HeadlineLabel}"/>
-                <Label x:Name="SubLabel" Style="{StaticResource CaptionLabel}"/>
+        <Border Grid.Row="0" StrokeThickness="0" Padding="16"
+                BackgroundColor="{AppThemeBinding Light=#EFF4F0, Dark=#1C2420}"
+                StrokeShape="RoundRectangle 16">
+            <VerticalStackLayout Spacing="4">
+                <Label x:Name="TotalLabel" FontSize="22" FontAttributes="Bold"
+                       TextColor="{AppThemeBinding Light=#1A1F1C, Dark=#E8F0EA}" Text="Считаю..."/>
+                <Label x:Name="SubLabel" FontSize="12"
+                       TextColor="{AppThemeBinding Light=#5B6B60, Dark=#9FB3A6}"/>
             </VerticalStackLayout>
         </Border>
 
-        <!-- 1. Статус бар -->
-        <Label Grid.Row="1" x:Name="StatusLabel" Margin="16,0,16,4"
-               Style="{StaticResource CaptionLabel}" HorizontalOptions="Start"/>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                <CheckBox x:Name="OnlyLeftCheck" Color="#2E7D4F" CheckedChanged="OnFilterChanged"/>
+                <Label Text="Осталось" FontSize="13" VerticalOptions="Center"
+                       TextColor="{AppThemeBinding Light=#1A1F1C, Dark=#E8F0EA}"/>
+            </HorizontalStackLayout>
+            <Button Grid.Column="2" Text="📤 Поделиться" FontSize="12" Padding="10,4"
+                    BackgroundColor="{AppThemeBinding Light=#EFF4F0, Dark=#1C2420}"
+                    TextColor="#2E7D4F" Clicked="OnShareClicked"/>
+            <Button Grid.Column="3" Text="↺" FontSize="14" Padding="10,4"
+                    BackgroundColor="{AppThemeBinding Light=#EFF4F0, Dark=#1C2420}"
+                    TextColor="{AppThemeBinding Light=#5B6B60, Dark=#9FB3A6}"
+                    Clicked="OnResetBoughtClicked"/>
+        </Grid>
 
-        <!-- 2. Список покупок (занимает всё свободное место) -->
-        <RefreshView Grid.Row="2" x:Name="Refresher"
-                     RefreshColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}">
-            <CollectionView x:Name="ItemsList" IsGrouped="True" Margin="12,0,12,0">
+        <Label Grid.Row="2" x:Name="StatusLabel" FontSize="12"
+               TextColor="{AppThemeBinding Light=#5B6B60, Dark=#9FB3A6}"/>
+
+        <RefreshView Grid.Row="3" x:Name="Refresher">
+            <CollectionView x:Name="ItemsList" IsGrouped="True" SelectionMode="None">
                 <CollectionView.GroupHeaderTemplate>
                     <DataTemplate>
                         <Label Text="{Binding Header}" FontSize="14" FontAttributes="Bold"
-                               Margin="4,12,4,6" HorizontalOptions="Start"
-                               TextColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}"/>
+                               Margin="2,10,0,4"
+                               TextColor="{AppThemeBinding Light=#1A1F1C, Dark=#E8F0EA}"/>
                     </DataTemplate>
                 </CollectionView.GroupHeaderTemplate>
-
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Border Style="{StaticResource Card}" Padding="12" Margin="0,0,0,6"
-                                StrokeShape="RoundRectangle 14">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                <!-- Чекбокс -->
-                                <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalOptions="Center"
-                                          Color="{StaticResource Primary}"/>
-
-                                <!-- Название и подсказка -->
-                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center"
-                                                     HorizontalOptions="Start">
+                        <Border StrokeThickness="0" Padding="10" Margin="0,0,0,6"
+                                BackgroundColor="{AppThemeBinding Light=#F5F8F6, Dark=#1C2420}"
+                                StrokeShape="RoundRectangle 12">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                          CheckedChanged="OnItemCheckedChanged"
+                                          Color="#2E7D4F" VerticalOptions="Center"/>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                     <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold"
-                                           HorizontalOptions="Start"/>
-                                    <Label Text="{Binding ProductHint}" Style="{StaticResource CaptionLabel}"
-                                           HorizontalOptions="Start"/>
+                                           TextColor="{AppThemeBinding Light=#1A1F1C, Dark=#E8F0EA}"/>
+                                    <Label Text="{Binding ProductHint}" FontSize="11"
+                                           TextColor="{AppThemeBinding Light=#5B6B60, Dark=#9FB3A6}"/>
+                                    <Label Text="{Binding BuyText}" FontSize="12"
+                                           TextColor="{AppThemeBinding Light=#5B6B60, Dark=#9FB3A6}"/>
                                 </VerticalStackLayout>
-
-                                <!-- Цена и вес -->
-                                <VerticalStackLayout Grid.Column="2" Spacing="2" VerticalOptions="Center">
-                                    <Label Text="{Binding CostText}" FontSize="15" FontAttributes="Bold"
-                                           HorizontalTextAlignment="End"
-                                           TextColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryDark}}"/>
-                                    <Label Text="{Binding AmountText}" Style="{StaticResource CaptionLabel}"
-                                           HorizontalTextAlignment="End"/>
-                                    <Label Text="{Binding PacksText}" Style="{StaticResource CaptionLabel}"
-                                           HorizontalTextAlignment="End"/>
+                                <VerticalStackLayout Grid.Column="2" Spacing="2" HorizontalOptions="End">
+                                    <Label Text="{Binding CostLeftText}" FontSize="15" FontAttributes="Bold"
+                                           TextColor="#6FCF97" HorizontalOptions="End"/>
+                                    <Label Text="{Binding PacksLeftText}" FontSize="11"
+                                           TextColor="{AppThemeBinding Light=#5B6B60, Dark=#9FB3A6}"
+                                           HorizontalOptions="End"/>
+                                    <Button Text="＋уп." FontSize="11" Padding="8,2" HeightRequest="30"
+                                            IsVisible="{Binding HasPacks}"
+                                            BackgroundColor="{AppThemeBinding Light=#E2EBE4, Dark=#26312B}"
+                                            TextColor="#6FCF97" Clicked="OnAddPackClicked"/>
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>
@@ -66,16 +80,8 @@
             </CollectionView>
         </RefreshView>
 
-        <!-- 3. Кнопка внизу (отдельная строка) -->
-        <Button Grid.Row="3" 
-                Text="📦 Добавить отмеченные в кладовку" 
-                Clicked="OnAddToPantryClicked"
-                BackgroundColor="{StaticResource Primary}"
-                TextColor="White"
-                FontSize="14"
-                HeightRequest="48"
-                CornerRadius="12"
-                Margin="12,8,12,12"
-                HorizontalOptions="Fill"/>
+        <Button Grid.Row="4" Text="📦 Добавать отмеченные в кладовку" FontSize="15"
+                BackgroundColor="#2E7D4F" TextColor="White" CornerRadius="14"
+                Clicked="OnAddToPantryClicked"/>
     </Grid>
 </ContentPage>

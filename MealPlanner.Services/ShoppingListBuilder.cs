@@ -6,7 +6,7 @@ using MealPlanner.Data;
 
 namespace MealPlanner.Services
 {
-    public class ShoppingItem
+    public partial class ShoppingItem
     {
         public string Name { get; set; }
         public string Canonical { get; set; }

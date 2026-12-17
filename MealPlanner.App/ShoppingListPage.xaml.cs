@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Storage;
+using Newtonsoft.Json;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
 using MealPlanner.Data;
@@ -18,7 +22,14 @@ namespace MealPlanner.App
         private UserProfile _profile;
         private List<DayPlan> _plan;
         private bool _refreshing;
-        private List<ShoppingItem> _allItems = new List<ShoppingItem>();
+        private bool _updating;
+        private List<ShoppingItem> _itemsFlat;
+        private Dictionary<string, double> _bought = new Dictionary<string, double>();
+
+        private string BoughtKey
+        {
+            get { return "shop_bought_" + WeekHelper.CurrentWeekStart.Ticks; }
+        }
 
         public ShoppingListPage(ProfileStorage storage, ProductCache cache)
         {
@@ -37,7 +48,8 @@ namespace MealPlanner.App
                         var ings = _prices.IngredientsOf(_plan, _plan.Count);
                         await _prices.ForceRefreshAsync(ings,
                             new Progress<string>(s => StatusLabel.Text = s));
-                        Render();
+                        BuildItems();
+                        RenderList();
                     }
                     StatusLabel.Text = _prices.StatusText;
                 }
@@ -49,6 +61,7 @@ namespace MealPlanner.App
         protected override void OnAppearing()
         {
             base.OnAppearing();
+            AndroidThemeFix.ApplyToAll(this);
             LoadAsync();
         }
 
@@ -70,7 +83,12 @@ namespace MealPlanner.App
                 var recipes = RecipeRepository.GetAll();
                 _plan = await Task.Run(() => planner.BuildPlan(_profile, _profile.Budget, recipes));
 
-                Render();
+                var pw = WeekHelper.FindFor(_profile.PlannedWeeks, DateTime.Today);
+                if (pw != null) WeekHelper.ApplyTo(pw, _plan, recipes);
+
+                LoadBought();
+                BuildItems();
+                RenderList();
                 StatusLabel.Text = _prices.StatusText;
                 await AutoRefreshAsync();
             }
@@ -90,7 +108,7 @@ namespace MealPlanner.App
                 var ings = _prices.IngredientsOf(_plan, _plan.Count);
                 var progress = new Progress<string>(s => StatusLabel.Text = s);
                 bool updated = await _prices.AutoRefreshAsync(ings, progress);
-                if (updated) Render();
+                if (updated) { BuildItems(); RenderList(); }
                 StatusLabel.Text = _prices.StatusText;
             }
             catch
@@ -100,99 +118,207 @@ namespace MealPlanner.App
             finally { _refreshing = false; }
         }
 
-        private void Render()
+        private void BuildItems()
         {
-            try
+            var builder = new ShoppingListBuilder(_cache);
+            _itemsFlat = builder.Build(_plan, _profile.Pantry, _profile.UsePantry);
+            foreach (var i in _itemsFlat)
             {
-                var builder = new ShoppingListBuilder(_cache);
-                var groups = builder.BuildGroups(_plan, _profile.Pantry, _profile.UsePantry);
-
-                // Сохраняем плоский список для кнопки "Добавить в кладовку"
-                _allItems.Clear();
-                foreach (var g in groups) _allItems.AddRange(g);
-
-                ItemsList.ItemsSource = groups;
-
-                decimal total = 0;
-                int toBuy = 0, fromPantry = 0, priced = 0;
-                foreach (var g in groups)
-                {
-                    total += g.Subtotal;
-                    foreach (var i in g)
-                    {
-                        if (i.FullyFromPantry) fromPantry++;
-                        else
-                        {
-                            toBuy++;
-                            if (i.EstimatedCost > 0) priced++;
-                        }
-                    }
-                }
-
-                int people = _profile.PeopleCount;
-                string period = "на " + _plan.Count + " дн.";
-                TotalLabel.Text = "Докупить ~" + total.ToString("F2") + " BYN";
-
-                string mode = _profile.UsePantry ? "🏠 с учётом кладовки" : "🛒 купить всё";
-                SubLabel.Text = toBuy + " купить (" + priced + " с ценой) · " +
-                    fromPantry + " есть дома · " + period + " · " + people + " чел. · " + mode;
-
-                decimal budget = _profile.Budget != null ? _profile.Budget.GetDailyBudget() : 0;
-                if (budget > 0 && total > 0)
-                {
-                    decimal periodBudget = budget * _plan.Count;
-                    if (total > periodBudget * 1.15m)
-                        SubLabel.Text += "\n🔴 Бюджета не хватит: перерасход " +
-                            (total - periodBudget).ToString("F2") + " р.";
-                    else if (total > periodBudget)
-                        SubLabel.Text += "\n⚠️ Превышение бюджета на " +
-                            (total - periodBudget).ToString("F2") + " р.";
-                }
-            }
-            catch (Exception ex)
-            {
-                TotalLabel.Text = "Ошибка";
-                SubLabel.Text = AppTexts.HumanError(ex);
+                double g;
+                if (_bought.TryGetValue(i.Canonical, out g))
+                    i.BoughtGrams = Math.Min(g, i.BuyGrams);
+                i.IsChecked = i.IsFullyBought;
             }
         }
 
-        // === ДОБАВИТЬ В КЛАДОВКУ ===
+        private void RenderList()
+        {
+            if (_itemsFlat == null) return;
+            _updating = true;
+
+            bool onlyLeft = OnlyLeftCheck.IsChecked;
+            var groups = new List<ShoppingGroup>();
+
+            foreach (var dep in ShoppingDepartments.Order)
+            {
+                var subset = _itemsFlat.Where(i =>
+                    !i.FullyFromPantry && i.Department == dep &&
+                    (!onlyLeft || !i.IsFullyBought)).ToList();
+                if (subset.Count == 0) continue;
+                var g = new ShoppingGroup(dep, ShoppingDepartments.Icon(dep), subset);
+                g.Subtotal = Math.Round(subset.Sum(x => x.CostLeft), 2);
+                groups.Add(g);
+            }
+
+            if (!onlyLeft)
+            {
+                var pantry = _itemsFlat.Where(i => i.FullyFromPantry).ToList();
+                if (pantry.Count > 0)
+                    groups.Add(new ShoppingGroup("Есть дома", "🏠", pantry));
+            }
+
+            ItemsList.ItemsSource = null;
+            ItemsList.ItemsSource = groups;
+
+            decimal total = _itemsFlat.Where(i => !i.FullyFromPantry).Sum(i => i.CostLeft);
+            int toBuy = _itemsFlat.Count(i => !i.FullyFromPantry && !i.IsFullyBought);
+            int bought = _itemsFlat.Count(i => i.IsFullyBought);
+            int fromPantry = _itemsFlat.Count(i => i.FullyFromPantry);
+
+            TotalLabel.Text = "Докупить ~" + total.ToString("F2") + " BYN";
+            SubLabel.Text = toBuy + " купить · " + bought + " куплено ✓ · " +
+                fromPantry + " дома · на " + _plan.Count + " дн. · " +
+                _profile.PeopleCount + " чел.";
+
+            decimal budget = _profile.Budget != null ? _profile.Budget.GetDailyBudget() : 0;
+            if (budget > 0 && total > 0)
+            {
+                decimal periodBudget = budget * _plan.Count;
+                if (total > periodBudget * 1.15m)
+                    SubLabel.Text += "\n🔴 Перерасход " + (total - periodBudget).ToString("F2") + " р.";
+                else if (total > periodBudget)
+                    SubLabel.Text += "\n⚠️ Превышение бюджета на " + (total - periodBudget).ToString("F2") + " р.";
+            }
+
+            _updating = false;
+        }
+
+        private void OnItemCheckedChanged(object sender, CheckedChangedEventArgs e)
+        {
+            if (_updating) return;
+            var cb = sender as CheckBox;
+            var item = cb != null ? cb.BindingContext as ShoppingItem : null;
+            if (item == null) return;
+            item.BoughtGrams = e.Value ? item.BuyGrams : 0;
+            SaveBought();
+            RenderList();
+        }
+
+        private void OnAddPackClicked(object sender, EventArgs e)
+        {
+            var btn = sender as Button;
+            var item = btn != null ? btn.BindingContext as ShoppingItem : null;
+            if (item == null || item.Packs <= 0) return;
+            double pack = item.BuyGrams / item.Packs;
+            item.BoughtGrams = Math.Min(item.BuyGrams, item.BoughtGrams + pack);
+            SaveBought();
+            RenderList();
+        }
+
+        private void OnFilterChanged(object sender, CheckedChangedEventArgs e)
+        {
+            RenderList();
+        }
+
+        private async void OnResetBoughtClicked(object sender, EventArgs e)
+        {
+            bool ok = await DisplayAlert("Сбросить отметки?",
+                "Все отметки купленного будут очищены.", "Сбросить", "Отмена");
+            if (!ok) return;
+            _bought.Clear();
+            Preferences.Default.Remove(BoughtKey);
+            if (_itemsFlat != null)
+                foreach (var i in _itemsFlat) { i.BoughtGrams = 0; i.IsChecked = false; }
+            RenderList();
+            StatusLabel.Text = "Отметки сброшены";
+        }
+
+        private async void OnShareClicked(object sender, EventArgs e)
+        {
+            try
+            {
+                if (_itemsFlat == null) return;
+                var sb = new StringBuilder();
+                sb.AppendLine("🛒 Список покупок · " + DateTime.Today.ToString("dd.MM.yyyy"));
+                decimal total = 0;
+                foreach (var dep in ShoppingDepartments.Order)
+                {
+                    var items = _itemsFlat.Where(i =>
+                        !i.FullyFromPantry && !i.IsFullyBought && i.Department == dep).ToList();
+                    if (items.Count == 0) continue;
+                    sb.AppendLine();
+                    sb.AppendLine("— " + dep + " —");
+                    foreach (var i in items)
+                    {
+                        string line = "• " + i.Name + " — " + i.AmountLeftText;
+                        if (i.PacksLeft > 0) line += " (×" + i.PacksLeft + " уп.)";
+                        if (i.CostLeft > 0) line += " ≈ " + i.CostLeft.ToString("F2") + " р.";
+                        sb.AppendLine(line);
+                        total += i.CostLeft;
+                    }
+                }
+                if (total > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("Итого ≈ " + total.ToString("F2") + " BYN");
+                }
+                if (total <= 0 && sb.Length < 60)
+                {
+                    StatusLabel.Text = "Всё куплено — нечем делиться 🎉";
+                    return;
+                }
+                await Share.Default.RequestAsync(new ShareTextRequest
+                {
+                    Text = sb.ToString(),
+                    Title = "Список покупок MealPlanner"
+                });
+            }
+            catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
+        }
+
+        private void LoadBought()
+        {
+            _bought = new Dictionary<string, double>();
+            try
+            {
+                string json = Preferences.Default.Get(BoughtKey, "");
+                if (!string.IsNullOrEmpty(json))
+                {
+                    var d = JsonConvert.DeserializeObject<Dictionary<string, double>>(json);
+                    if (d != null) _bought = d;
+                }
+            }
+            catch { }
+        }
+
+        private void SaveBought()
+        {
+            if (_itemsFlat == null) return;
+            _bought.Clear();
+            foreach (var i in _itemsFlat)
+                if (i.BoughtGrams > 0.5) _bought[i.Canonical] = i.BoughtGrams;
+            Preferences.Default.Set(BoughtKey, JsonConvert.SerializeObject(_bought));
+        }
+
         private async void OnAddToPantryClicked(object sender, EventArgs e)
         {
-            var checkedItems = _allItems.Where(i => i.IsChecked && !i.FullyFromPantry).ToList();
+            if (_itemsFlat == null) return;
+            var checkedItems = _itemsFlat.Where(i => i.IsChecked && !i.FullyFromPantry).ToList();
             if (checkedItems.Count == 0)
             {
                 await DisplayAlert("Ничего не выбрано",
-                    "Отметь галочками товары в списке, которые хочешь добавить в кладовку.",
-                    "Понятно");
+                    "Отметь галочками товары, которые хочешь добавить в кладовку.", "Понятно");
                 return;
             }
 
-            // Группируем по каноническому имени (чтобы не добавлять дубликаты)
             var grouped = checkedItems.GroupBy(i => i.Canonical).ToList();
-
             int added = 0;
             foreach (var g in grouped)
             {
                 var item = g.First();
                 double grams = g.Sum(x => x.BuyGrams);
 
-                // Проверяем, есть ли уже в кладовке
                 var existing = _profile.Pantry.FirstOrDefault(p => p.Canonical == item.Canonical);
                 if (existing != null)
                 {
                     existing.AmountGrams += grams;
                     existing.RemainingGrams = existing.AmountGrams;
-                    // Обновляем срок если старый истёк
                     if (existing.ExpiresAt < DateTime.Today)
-                    {
-                        int days = ShelfLife.DefaultDays(item.Canonical, existing.Place);
-                        existing.ExpiresAt = DateTime.Today.AddDays(days);
-                    }
+                        existing.ExpiresAt = DateTime.Today.AddDays(
+                            ShelfLife.DefaultDays(item.Canonical, existing.Place));
                 }
                 else
                 {
-                    // Новый продукт — спрашиваем место хранения
                     string placeChoice = await DisplayActionSheet(
                         "Где хранить «" + item.Name + "»?",
                         "Холодильник ❄️", "Морозилка 🧊", "Шкаф 📦");
@@ -208,10 +334,9 @@ namespace MealPlanner.App
                         AmountGrams = grams,
                         RemainingGrams = grams,
                         AddedAt = DateTime.Now,
-                        Place = place
+                        Place = place,
+                        ExpiresAt = DateTime.Today.AddDays(ShelfLife.DefaultDays(item.Canonical, place))
                     };
-                    int days = ShelfLife.DefaultDays(item.Canonical, place);
-                    newItem.ExpiresAt = DateTime.Today.AddDays(days);
                     _profile.Pantry.Add(newItem);
                 }
                 added++;
@@ -220,15 +345,17 @@ namespace MealPlanner.App
             _profile.UsePantry = true;
             await _storage.SaveProfileAsync(_profile);
 
-            // Сбрасываем галочки
-            foreach (var i in _allItems) i.IsChecked = false;
-            ItemsList.ItemsSource = null;
-            ItemsList.ItemsSource = new ShoppingListBuilder(_cache).BuildGroups(_plan, _profile.Pantry, _profile.UsePantry);
+            foreach (var i in checkedItems)
+            {
+                i.BoughtGrams = i.BuyGrams;
+                i.IsChecked = false;
+            }
+            SaveBought();
+            RenderList();
 
             StatusLabel.Text = "✅ Добавлено в кладовку: " + added + " поз.";
             await DisplayAlert("Готово",
-                added + " товаров добавлены в кладовку с нужным весом.\n\n" +
-                "Теперь меню будет учитывать эти продукты.",
+                added + " товаров добавлены в кладовку.\nТеперь меню будет учитывать эти продукты.",
                 "Отлично");
         }
     }
