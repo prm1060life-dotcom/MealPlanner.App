@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Threading.Tasks;
 using MealPlanner.Core;
+using MealPlanner.Data;
 using Newtonsoft.Json;
 
 namespace MealPlanner.App.Services
@@ -35,6 +36,7 @@ namespace MealPlanner.App.Services
             string json = JsonConvert.SerializeObject(profile);
             string encrypted = ProfileProtector.Encrypt(json, key);
             await _vault.SaveAsync(ProfileName, encrypted);
+            RecipeRepository.SetCustomRecipes(profile != null ? profile.CustomRecipes : null);
         }
 
         public async Task<UserProfile> LoadProfileAsync()
@@ -43,7 +45,9 @@ namespace MealPlanner.App.Services
             if (stored == null) return null;
             byte[] key = await GetOrCreateKeyAsync();
             string json = ProfileProtector.Decrypt(stored, key);
-            return JsonConvert.DeserializeObject<UserProfile>(json);
+            var profile = JsonConvert.DeserializeObject<UserProfile>(json);
+            RecipeRepository.SetCustomRecipes(profile != null ? profile.CustomRecipes : null);
+            return profile;
         }
 
         public async Task<bool> HasConsentAsync()

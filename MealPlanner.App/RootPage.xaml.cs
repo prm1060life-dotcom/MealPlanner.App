@@ -84,6 +84,8 @@ namespace MealPlanner.App
                         page = new RemindersPage(_storage); break;
                     case "templates":
                         page = new TemplatesPage(_storage); break;
+                    case "myrecipes":
+                        page = new MyRecipesPage(_storage); break;
                     case "taste":
                         page = new TasteSurveyPage(_storage); break;
                     case "support":

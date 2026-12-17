@@ -6,7 +6,17 @@ namespace MealPlanner.Data
     public static class RecipeRepository
     {
         private static List<Recipe> _cached;
+        private static List<Recipe> _custom = new List<Recipe>();
         private static readonly object _lock = new object();
+
+        public static void SetCustomRecipes(List<Recipe> custom)
+        {
+            lock (_lock)
+            {
+                _custom = custom ?? new List<Recipe>();
+                _cached = null;
+            }
+        }
 
         public static List<Recipe> GetAll()
         {
@@ -14,16 +24,27 @@ namespace MealPlanner.Data
             {
                 if (_cached != null) return _cached;
 
-                var list = RecipeDatabase.GetAll();
-                if (list != null && list.Count > 0)
+                var baseList = RecipeDatabase.GetAll();
+                if (baseList == null || baseList.Count == 0)
+                    return baseList ?? new List<Recipe>();
+
+                RecipeQuality.FixAll(baseList);
+
+                var merged = new List<Recipe>(baseList);
+                if (_custom.Count > 0)
                 {
-                    RecipeQuality.FixAll(list);
-                    _cached = list;
-                    System.Diagnostics.Debug.WriteLine(
-                        "RecipeQuality: названий исправлено " + RecipeQuality.TitlesFixed +
-                        ", инструкций пересобрано " + RecipeQuality.InstructionsRebuilt);
+                    var ids = new HashSet<int>();
+                    foreach (var r in merged) ids.Add(r.Id);
+                    foreach (var c in _custom)
+                        if (c != null && !ids.Contains(c.Id)) merged.Add(c);
                 }
-                return list;
+
+                _cached = merged;
+                System.Diagnostics.Debug.WriteLine(
+                    "RecipeQuality: названий исправлено " + RecipeQuality.TitlesFixed +
+                    ", инструкций пересобрано " + RecipeQuality.InstructionsRebuilt +
+                    ", своих рецептов " + _custom.Count);
+                return merged;
             }
         }
     }
