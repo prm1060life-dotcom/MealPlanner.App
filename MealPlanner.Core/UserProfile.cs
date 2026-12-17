@@ -38,6 +38,8 @@ namespace MealPlanner.Core
         public List<PlannedWeek> PlannedWeeks { get; set; } = new List<PlannedWeek>();
 
         public Dictionary<int, string> RecipeNotes { get; set; } = new Dictionary<int, string>();
+        public List<WeightEntry> WeightLog { get; set; } = new List<WeightEntry>();
+        public List<WaterDay> WaterLog { get; set; } = new List<WaterDay>();
 
         public bool ReminderEnabled { get; set; } = false;
         public int ReminderHour { get; set; } = 20;
@@ -60,6 +62,8 @@ namespace MealPlanner.Core
             if (WeekTemplates == null) WeekTemplates = new List<WeekTemplate>();
             if (PlannedWeeks == null) PlannedWeeks = new List<PlannedWeek>();
             if (RecipeNotes == null) RecipeNotes = new Dictionary<int, string>();
+            if (WeightLog == null) WeightLog = new List<WeightEntry>();
+            if (WaterLog == null) WaterLog = new List<WaterDay>();
             if (Pantry == null) Pantry = new List<PantryItem>();
             if (CookedHistory == null) CookedHistory = new List<CookedDish>();
             if (FavoriteRecipeIds == null) FavoriteRecipeIds = new List<int>();

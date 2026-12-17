@@ -25,6 +25,7 @@ namespace MealPlanner.App
             new FlyoutItemInfo { Key = "profile",   Icon = "👤", Title = "Мой профиль",          Subtitle = "Данные, семья, аллергии" },
             new FlyoutItemInfo { Key = "planning",  Icon = "🗓", Title = "Планирование недели",  Subtitle = "Меню на неделю вперёд" },
             new FlyoutItemInfo { Key = "history",   Icon = "📜", Title = "История недель",         Subtitle = "Повторить удачное меню" },
+            new FlyoutItemInfo { Key = "habits",    Icon = "⚖️", Title = "Вес и вода",           Subtitle = "Дневник привычек" },
             new FlyoutItemInfo { Key = "shopping",  Icon = "🛒", Title = "Список покупок",       Subtitle = "Что докупить и цены" },
             new FlyoutItemInfo { Key = "pantry",    Icon = "🏠", Title = "Мои продукты",         Subtitle = "Что есть дома и сроки" },
             new FlyoutItemInfo { Key = "templates", Icon = "💾", Title = "Шаблоны",              Subtitle = "Сохранённые меню" },

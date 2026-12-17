@@ -74,6 +74,8 @@ namespace MealPlanner.App
                         page = new WeekPlanningPage(_storage); break;
                     case "history":
                         page = new WeekHistoryPage(_storage); break;
+                    case "habits":
+                        page = new HabitsPage(_storage); break;
                     case "pantry":
                         page = new PantryPage(_storage); break;
                     case "profile":
