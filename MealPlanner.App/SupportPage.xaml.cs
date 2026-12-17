@@ -114,41 +114,8 @@ namespace MealPlanner.App
 
         private async void OnImportClicked(object sender, EventArgs e)
         {
-            try
-            {
-                bool ok = await DisplayAlert("Восстановить копию?",
-                    "Текущий профиль, кладовка и планы будут ЗАМЕНЕНЫ данными из файла.",
-                    "Продолжить", "Отмена");
-                if (!ok) return;
-
-                var result = await FilePicker.Default.PickAsync(new PickOptions
-                {
-                    PickerTitle = "Выбери файл .mpbackup",
-                    FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
-                    {
-                        { DevicePlatform.Android, new[] { "application/octet-stream", "*/*" } }
-                    })
-                });
-                if (result == null) return;
-
-                string pass = await DisplayPromptAsync("Пароль копии",
-                    "Введи пароль, который задавал при экспорте.", "Восстановить", "Отмена", maxLength: 64);
-                if (pass == null) return;
-
-                var backup = new BackupService(_storage);
-                var profile = await backup.ImportAsync(result.FullPath, pass);
-                profile.EnsureFamily();
-                await _storage.SaveProfileAsync(profile);
-
-                StatusLabel.Text = "✅ Профиль восстановлен";
-                await DisplayAlert("Готово",
-                    "Данные восстановлены. Открой «Меню» — оно пересоберётся по твоим данным.", "Отлично");
-            }
-            catch (System.Security.Cryptography.CryptographicException)
-            {
-                StatusLabel.Text = "❌ Неверный пароль или файл повреждён";
-            }
-            catch (Exception ex) { StatusLabel.Text = AppTexts.HumanError(ex); }
+            bool ok = await BackupFlow.ImportWithUiAsync(this, _storage);
+            if (ok) StatusLabel.Text = "✅ Профиль восстановлен";
         }
 
         private void AddRow(string label, string display, string copyValue, bool monospace)

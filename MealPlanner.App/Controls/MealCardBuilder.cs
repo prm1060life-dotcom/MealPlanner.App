@@ -335,20 +335,29 @@ namespace MealPlanner.App.Controls
                 Opacity = cooked ? 0.75 : 1.0
             };
 
-            var icon = new Image
+            string iconFile = DishVisuals.Icon(r.Title);
+            View baseView;
+            if (!string.IsNullOrEmpty(iconFile))
             {
-                Source = ImageSource.FromFile(DishVisuals.Icon(r.Title)),
-                Aspect = Aspect.AspectFill,
-                WidthRequest = 56,
-                HeightRequest = 56
-            };
+                baseView = new Image
+                {
+                    Source = ImageSource.FromFile(iconFile),
+                    Aspect = Aspect.AspectFill,
+                    WidthRequest = 56,
+                    HeightRequest = 56
+                };
+            }
+            else
+            {
+                baseView = EmojiLabel(r);
+            }
 
             Uri uri;
             if (!string.IsNullOrEmpty(r.ImageUrl) &&
                 Uri.TryCreate(r.ImageUrl, UriKind.Absolute, out uri))
             {
                 var grid = new Grid { WidthRequest = 56, HeightRequest = 56 };
-                grid.Children.Add(icon);
+                grid.Children.Add(baseView);
                 grid.Children.Add(new Image
                 {
                     Source = ImageSource.FromUri(uri),
@@ -360,9 +369,22 @@ namespace MealPlanner.App.Controls
             }
             else
             {
-                frame.Content = icon;
+                frame.Content = baseView;
             }
             return frame;
+        }
+
+        private static Label EmojiLabel(Recipe r)
+        {
+            return new Label
+            {
+                Text = DishVisuals.Emoji(r.Title),
+                FontSize = 26,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
+                HorizontalTextAlignment = TextAlignment.Center,
+                VerticalTextAlignment = TextAlignment.Center
+            };
         }
 
         public static Button IconBtn(string text, Color color)

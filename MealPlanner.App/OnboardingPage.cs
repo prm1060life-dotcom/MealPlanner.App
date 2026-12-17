@@ -34,6 +34,7 @@ namespace MealPlanner.App
         private Entry _ageEntry, _weightEntry, _heightEntry;
         private Picker _genderPicker, _activityPicker, _goalPicker;
         private Picker _peoplePicker;
+        private Picker _mealsPicker;
         private Entry _budgetEntry;
 
         // Вкусы основного пользователя
@@ -340,6 +341,17 @@ namespace MealPlanner.App
 
             _body.Children.Add(Caption("Возраст"));
             _body.Children.Add(FieldFrame(_ageEntry));
+
+            _mealsPicker = new Picker();
+            _mealsPicker.Items.Add("2 приёма пищи");
+            _mealsPicker.Items.Add("3 приёма пищи");
+            _mealsPicker.Items.Add("4 приёма пищи");
+            _mealsPicker.Items.Add("5 приёмов пищи");
+            int meals = _profile.MealsPerDay;
+            if (meals < 2 || meals > 5) meals = 3;
+            _mealsPicker.SelectedIndex = meals - 2;
+            _body.Children.Add(Caption("Приёмов пищи в день"));
+            _body.Children.Add(FieldFrame(_mealsPicker));
 
             var wh = new Grid
             {
@@ -701,7 +713,7 @@ namespace MealPlanner.App
                     _profile.Gender = _genderPicker.SelectedIndex == 0 ? Gender.Male : Gender.Female;
                     _profile.Activity = (ActivityLevel)Math.Max(0, _activityPicker.SelectedIndex);
                     _profile.Goal = (Goal)Math.Max(0, _goalPicker.SelectedIndex);
-                    _profile.MealsPerDay = 3;
+                    _profile.MealsPerDay = Math.Max(2, Math.Min(5, _mealsPicker.SelectedIndex + 2));
 
                     ShowStep(1);
                     return;
