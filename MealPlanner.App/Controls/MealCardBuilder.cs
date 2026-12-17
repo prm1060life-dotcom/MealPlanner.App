@@ -18,7 +18,7 @@ namespace MealPlanner.App.Controls
         public Action<int> ShowPrice { get; set; }
         public Action<int, int> ToggleCooked { get; set; }
         public Action<int, int> ShowPortions { get; set; }
-        public Action<int, int> ShowDishMenu { get; set; }   // ← ДОБАВИТЬ ЭТУ СТРОКУ
+        public Action<int, int> ShowDishMenu { get; set; }
     }
 
     public static class MealCardBuilder
@@ -84,7 +84,6 @@ namespace MealPlanner.App.Controls
             head.Children.Add(headText);
 
             int mi = mealIndex;
-
             if (hasFamily)
             {
                 var peopleBtn = IconBtn("👥", ThemeHelper.Primary);
@@ -190,7 +189,6 @@ namespace MealPlanner.App.Controls
             double totalPortions = hasFamily
                 ? PortionSplitter.TotalPortionsToCook(dish, profile)
                 : dish.Portion;
-
             string portionText = Math.Abs(totalPortions - 1.0) > 0.01
                 ? " (" + totalPortions.ToString("0.##") + " пор.)" : "";
 
@@ -243,7 +241,6 @@ namespace MealPlanner.App.Controls
                 VerticalOptions = LayoutOptions.Center,
                 HorizontalOptions = LayoutOptions.End
             };
-
             int mi = mealIndex, di = dishIndex;
 
             var cookBtn = IconBtn(isCooked ? "✅" : "🍳",
@@ -269,7 +266,6 @@ namespace MealPlanner.App.Controls
             if (hasFamily)
                 container.Children.Add(BuildDishPortions(dish, profile, mi, di, cb));
 
-            // ДОЛГОЕ НАЖАТИЕ = меню действий, короткий тап = рецепт
             LongPressHelper.Attach(row,
                 () => { if (cb.OpenRecipe != null) cb.OpenRecipe(mi, di); },
                 () => { if (cb.ShowDishMenu != null) cb.ShowDishMenu(mi, di); });
@@ -289,7 +285,6 @@ namespace MealPlanner.App.Controls
                 HorizontalOptions = LayoutOptions.Start,
                 Margin = new Thickness(66, 0, 0, 0)
             };
-
             foreach (var p in parts)
             {
                 var chip = new Border
@@ -322,7 +317,6 @@ namespace MealPlanner.App.Controls
             };
             detailBtn.Clicked += (s, e) => { if (cb.ShowPortions != null) cb.ShowPortions(mi, di); };
             wrap.Children.Add(detailBtn);
-
             return wrap;
         }
 
@@ -341,36 +335,34 @@ namespace MealPlanner.App.Controls
                 Opacity = cooked ? 0.75 : 1.0
             };
 
-            if (!string.IsNullOrEmpty(r.ImageUrl))
+            var icon = new Image
             {
-                try
-                {
-                    frame.Content = new Image
-                    {
-                        Source = ImageSource.FromUri(new Uri(r.ImageUrl)),
-                        Aspect = Aspect.AspectFill,
-                        WidthRequest = 56,
-                        HeightRequest = 56
-                    };
-                }
-                catch { frame.Content = EmojiLabel(r); }
-            }
-            else frame.Content = EmojiLabel(r);
-
-            return frame;
-        }
-
-        private static Label EmojiLabel(Recipe r)
-        {
-            return new Label
-            {
-                Text = DishVisuals.Emoji(r.Title),
-                FontSize = 26,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center,
-                HorizontalTextAlignment = TextAlignment.Center,
-                VerticalTextAlignment = TextAlignment.Center
+                Source = ImageSource.FromFile(DishVisuals.Icon(r.Title)),
+                Aspect = Aspect.AspectFill,
+                WidthRequest = 56,
+                HeightRequest = 56
             };
+
+            Uri uri;
+            if (!string.IsNullOrEmpty(r.ImageUrl) &&
+                Uri.TryCreate(r.ImageUrl, UriKind.Absolute, out uri))
+            {
+                var grid = new Grid { WidthRequest = 56, HeightRequest = 56 };
+                grid.Children.Add(icon);
+                grid.Children.Add(new Image
+                {
+                    Source = ImageSource.FromUri(uri),
+                    Aspect = Aspect.AspectFill,
+                    WidthRequest = 56,
+                    HeightRequest = 56
+                });
+                frame.Content = grid;
+            }
+            else
+            {
+                frame.Content = icon;
+            }
+            return frame;
         }
 
         public static Button IconBtn(string text, Color color)
