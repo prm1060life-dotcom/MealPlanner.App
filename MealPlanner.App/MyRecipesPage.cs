@@ -8,6 +8,7 @@ using Microsoft.Maui.Controls.Shapes;
 using MealPlanner.App.Services;
 using MealPlanner.Core;
 using MealPlanner.Data;
+using NutritionTable = MealPlanner.Core.NutritionTable;
 
 namespace MealPlanner.App
 {
